@@ -234,12 +234,14 @@ paths:
             tags:
                 - items
             summary: Create an item
+            description: >-
+                The server always generates the id. An id in the body is ignored.
             requestBody:
                 required: true
                 content:
                     application/json:
                         schema:
-                            $ref: "#/components/schemas/ItemInput"
+                            $ref: "#/components/schemas/ItemCreate"
             responses:
                 "201":
                     description: Created
@@ -1472,8 +1474,8 @@ components:
             description: The resource does not exist.
         Conflict:
             description: >-
-                Duplicate id, or a database constraint such as a delete of a row
-                that is still referenced.
+                A database constraint, such as a delete of a row that is still
+                referenced.
         UnsupportedMediaType:
             description: Content-Type of a POST or PUT body is not application/json.
         ValidationError:
@@ -1673,13 +1675,9 @@ components:
                 updated_at:
                     type: string
                     format: date-time
-        ItemInput:
+        ItemCreate:
             type: object
             properties:
-                id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
                 code:
                     type: string
                 description:
@@ -1729,8 +1727,18 @@ components:
                 supplier_sku:
                     type: string
             required:
-                - id
                 - code
+        ItemInput:
+            allOf:
+                - $ref: "#/components/schemas/ItemCreate"
+                - type: object
+                  properties:
+                      id:
+                          type: integer
+                          minimum: 1
+                          maximum: 2147483647
+                  required:
+                      - id
         Inventory:
             type: object
             description: Keyed on the composite (item_id, location_id), not a surrogate id.

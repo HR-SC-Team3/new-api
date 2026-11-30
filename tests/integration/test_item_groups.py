@@ -69,24 +69,23 @@ def created_item_group(base_url, user_headers, cleanup_item_groups):
 @pytest.fixture
 def item_group_item(base_url, user_headers, created_item_group):
     """An item that references `created_item_group`. It is deleted first."""
-    item_id = uuid.uuid4().int % 1_000_000_000 + 1_000_000_000
-
     response = requests.post(
         f"{base_url}/api/v1/items",
         headers=user_headers(resource="items", method="post", allowed=True),
         json={
-            "id": item_id,
-            "code": f"ITM-{item_id}",
+            "code": f"ITM-{uuid.uuid4().hex}",
             "item_group_id": created_item_group["id"],
         },
     )
 
     assert response.status_code == 201, response.text
 
-    yield response.json()
+    item = response.json()
+
+    yield item
 
     requests.delete(
-        f"{base_url}/api/v1/items/{item_id}",
+        f"{base_url}/api/v1/items/{item['id']}",
         headers=user_headers(resource="items", method="delete", allowed=True),
     )
 

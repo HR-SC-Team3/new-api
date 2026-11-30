@@ -174,8 +174,8 @@ class Item(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
-class ItemInput(BaseModel):
-    id: PositiveInt32
+class ItemCreate(BaseModel):
+    # No id: the server generates it, and an id from the client is ignored.
     code: str
     description: str | None = None
     barcode: str | None = None
@@ -191,6 +191,10 @@ class ItemInput(BaseModel):
     order_multiple: PositiveInt32 | None = None
     supplier_id: PositiveInt32 | None = None
     supplier_sku: str | None = None
+
+
+class ItemInput(ItemCreate):
+    id: PositiveInt32
 
 
 class InventoryTotals(BaseModel):
