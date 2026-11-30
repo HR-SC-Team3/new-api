@@ -507,19 +507,36 @@ paths:
             tags:
                 - item_groups
             summary: Create an item group
+            description: >-
+                The API generates an id when the body has none.
             requestBody:
                 required: true
                 content:
                     application/json:
                         schema:
-                            $ref: "#/components/schemas/TaxonomyEntryInput"
+                            $ref: "#/components/schemas/ItemGroupInput"
             responses:
                 "201":
                     description: Created
+                    headers:
+                        Location:
+                            schema:
+                                type: string
+                            description: Path of the new item group, /api/v1/item_groups/{id}.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/TaxonomyEntry"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
     /item_groups/{id}:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -538,27 +555,49 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
         put:
             tags:
                 - item_groups
             summary: Replace an item group
+            description: >-
+                An id in the body must match the id in the path. An omitted description is cleared.
             requestBody:
                 required: true
                 content:
                     application/json:
                         schema:
-                            $ref: "#/components/schemas/TaxonomyEntryInput"
+                            $ref: "#/components/schemas/ItemGroupInput"
             responses:
                 "200":
                     description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/TaxonomyEntry"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
         delete:
             tags:
                 - item_groups
             summary: Delete an item group
+            description: >-
+                Returns 409 while any item still references the group (v1 ticket 118).
             responses:
                 "200":
                     description: OK
@@ -566,6 +605,12 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
     /item_groups/{id}/items:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -573,7 +618,9 @@ paths:
             tags:
                 - item_groups
                 - items
-            summary: List item ids belonging to this item group
+            summary: List the items in this item group
+            description: >-
+                Returns full item objects, ordered by id (v1 ticket 115).
             responses:
                 "200":
                     description: OK
@@ -582,11 +629,15 @@ paths:
                             schema:
                                 type: array
                                 items:
-                                    type: integer
+                                    $ref: "#/components/schemas/Item"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
     /item_types:
         get:
             tags:
@@ -1536,12 +1587,27 @@ components:
                     type: string
                 description:
                     type: string
+                    nullable: true
                 created_at:
                     type: string
                     format: date-time
                 updated_at:
                     type: string
                     format: date-time
+        ItemGroupInput:
+            type: object
+            properties:
+                id:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                name:
+                    type: string
+                description:
+                    type: string
+                    nullable: true
+            required:
+                - name
         TaxonomyEntryInput:
             type: object
             properties:

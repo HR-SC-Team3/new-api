@@ -6,7 +6,7 @@ from src.main import app
 client = TestClient(app)
 
 Resources = (
-    "warehouses", "locations", "items", "item_lines", "item_groups",
+    "warehouses", "locations", "items", "item_lines",
     "item_types", "suppliers", "orders", "clients", "shipments", "transfers",
 )
 
@@ -49,7 +49,6 @@ NESTED_STUBS = (
     ("GET", "/api/v1/items/1/inventory", None),
     ("GET", "/api/v1/items/1/inventory/totals", None),
     ("GET", "/api/v1/item_lines/1/items", None),
-    ("GET", "/api/v1/item_groups/1/items", None),
     ("GET", "/api/v1/item_types/1/items", None),
     ("GET", "/api/v1/suppliers/1/items", None),
     ("GET", "/api/v1/orders/1/items", None),

@@ -61,11 +61,19 @@ class Supplier(BaseModel):
 
 
 class ItemGroup(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     created_at: datetime | None = None
     updated_at: datetime | None = None
     id: PositiveInt
     name: str
-    description: str
+    description: str | None = None
+
+
+class ItemGroupInput(BaseModel):
+    # Optional: POST generates a missing id, PUT takes it from the URL.
+    id: PositiveInt32 | None = None
+    name: str
+    description: str | None = None
 
 
 class Inventory(BaseModel):
