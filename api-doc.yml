@@ -508,13 +508,13 @@ paths:
                 - item_groups
             summary: Create an item group
             description: >-
-                The API generates an id when the body has none.
+                The server always generates the id. An id in the body is ignored.
             requestBody:
                 required: true
                 content:
                     application/json:
                         schema:
-                            $ref: "#/components/schemas/ItemGroupInput"
+                            $ref: "#/components/schemas/ItemGroupCreate"
             responses:
                 "201":
                     description: Created
@@ -531,8 +531,6 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
-                "409":
-                    $ref: "#/components/responses/Conflict"
                 "415":
                     $ref: "#/components/responses/UnsupportedMediaType"
                 "422":
@@ -1594,6 +1592,16 @@ components:
                 updated_at:
                     type: string
                     format: date-time
+        ItemGroupCreate:
+            type: object
+            properties:
+                name:
+                    type: string
+                description:
+                    type: string
+                    nullable: true
+            required:
+                - name
         ItemGroupInput:
             type: object
             properties:

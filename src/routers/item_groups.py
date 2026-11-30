@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from db import get_session_factory
@@ -9,6 +8,7 @@ from schema_validations import (
     MAX_INT32,
     Item as ItemSchema,
     ItemGroup as ItemGroupSchema,
+    ItemGroupCreate,
     ItemGroupInput,
 )
 
@@ -40,23 +40,6 @@ def get_or_404(session, item_group_id: int) -> ItemGroupModel:
     return item_group
 
 
-def next_free_id(session) -> int:
-    """The next sequence value that no row uses.
-
-    A client may choose its own id on POST. That does not advance the sequence,
-    so a sequence value can already be taken.
-    """
-    next_value = select(
-        func.nextval(func.pg_get_serial_sequence(ItemGroupModel.__tablename__, "id"))
-    )
-
-    while True:
-        item_group_id = session.scalar(next_value)
-
-        if session.get(ItemGroupModel, item_group_id) is None:
-            return item_group_id
-
-
 @router.get("", response_model=list[ItemGroupSchema])
 def list_item_groups():
     with get_session_factory()() as session:
@@ -72,28 +55,13 @@ def get_item_group(id: str):
 
 
 @router.post("", response_model=ItemGroupSchema, status_code=status.HTTP_201_CREATED)
-def create_item_group(data: ItemGroupInput, response: Response):
+def create_item_group(data: ItemGroupCreate, response: Response):
     with get_session_factory()() as session:
-        if data.id is None:
-            item_group_id = next_free_id(session)
-        elif session.get(ItemGroupModel, data.id) is not None:
-            raise HTTPException(status_code=409, detail="Item group already exists")
-        else:
-            item_group_id = data.id
+        item_group = ItemGroupModel(**data.model_dump())
 
-        item_group = ItemGroupModel(**data.model_dump(exclude={"id"}), id=item_group_id)
-
-        try:
-            session.add(item_group)
-            session.commit()
-            session.refresh(item_group)
-
-        except IntegrityError:
-            session.rollback()
-            raise HTTPException(
-                status_code=409,
-                detail="Could not create item group because of a database constraint",
-            )
+        session.add(item_group)
+        session.commit()
+        session.refresh(item_group)
 
         response.headers["Location"] = f"/api/v1/item_groups/{item_group.id}"
 

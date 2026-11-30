@@ -69,11 +69,15 @@ class ItemGroup(BaseModel):
     description: str | None = None
 
 
-class ItemGroupInput(BaseModel):
-    # Optional: POST generates a missing id, PUT takes it from the URL.
-    id: PositiveInt32 | None = None
+class ItemGroupCreate(BaseModel):
+    # No id: the server generates it, and an id from the client is ignored.
     name: str
     description: str | None = None
+
+
+class ItemGroupInput(ItemGroupCreate):
+    # Optional: PUT takes the id from the URL.
+    id: PositiveInt32 | None = None
 
 
 class Inventory(BaseModel):

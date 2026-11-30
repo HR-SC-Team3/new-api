@@ -392,25 +392,31 @@ def test_post_item_group_invalid_field_type_is_rejected(base_url, user_headers):
     response = requests.post(
         _url(base_url),
         headers=headers,
-        json={"id": "not-an-int", "name": "Bad Type Group"},
+        json={"name": 12345},
     )
 
     assert response.status_code in (400, 422)
 
 
-def test_post_item_group_duplicate_id_returns_conflict(
-    base_url, user_headers, created_item_group
+def test_post_item_group_existing_id_is_ignored(
+    base_url, user_headers, cleanup_item_groups, created_item_group
 ):
     existing = created_item_group
     headers = _get_headers(user_headers, method="post")
 
-    response = requests.post(
-        _url(base_url),
-        headers=headers,
+    response = _post_item_group(
+        base_url,
+        headers,
+        cleanup_item_groups,
         json={**existing, "name": "Duplicate of " + existing["name"]},
     )
 
-    assert response.status_code in (409, 422)
+    assert response.status_code == 201
+    assert response.json()["id"] != existing["id"]
+    original = requests.get(
+        _url(base_url, f"/{existing['id']}"), headers=_get_headers(user_headers)
+    )
+    assert original.json() == existing
 
 
 def test_post_item_group_is_immediately_retrievable(
@@ -423,9 +429,11 @@ def test_post_item_group_is_immediately_retrievable(
         base_url, headers, cleanup_item_groups, json=payload
     )
     assert create_response.status_code == 201
+    created_id = create_response.json()["id"]
+    assert created_id != payload["id"]
 
     get_headers = _get_headers(user_headers)
-    get_response = requests.get(_url(base_url, "/555555"), headers=get_headers)
+    get_response = requests.get(_url(base_url, f"/{created_id}"), headers=get_headers)
 
     assert get_response.status_code == 200
     assert get_response.json() is not None
