@@ -1,0 +1,25 @@
+# Throwaway test stack (CI and local). Use together with the dev file:
+#   docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --wait
+# Data lives in tmpfs, uses separate ports and container names, and is never persisted.
+services:
+  postgres:
+    container_name: cargohub-postgres-test
+    restart: "no"
+    environment:
+      POSTGRES_DB: cargohub_test
+    ports: !override
+      - "127.0.0.1:5434:5432"
+    volumes: !override
+      - type: tmpfs
+        target: /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cargohub -d cargohub_test"]
+
+  redis:
+    container_name: cargohub-redis-test
+    restart: "no"
+    ports: !override
+      - "127.0.0.1:6380:6379"
+    volumes: !override
+      - type: tmpfs
+        target: /data

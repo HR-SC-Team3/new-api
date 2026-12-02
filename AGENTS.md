@@ -159,7 +159,6 @@ coupling in a ticketed PR, and keep the test assertions the same:
   files. Rewrite the helper to create users in PostgreSQL (or through the API).
 - Several `test_*.py` files read `api/models/*.py` at import time (`*_MODEL_SOURCE`). These
   are v1 source files, so collection fails. Remove them (see rule 8).
-- `requirements-test.txt` includes `requirements.txt`, which does not exist yet in v2.
 
 Rules 4 and 5 apply to the rewrite: no `data/` files, and no hand-made users.
 

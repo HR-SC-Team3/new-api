@@ -6,20 +6,139 @@ on:
       - main
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Throwaway credentials for the CI-only compose stack. Not secrets.
+  POSTGRES_PASSWORD: ci-test-password
+  REDIS_PASSWORD: ci-test-password
+  DATABASE_URL: postgresql://cargohub:ci-test-password@127.0.0.1:5434/cargohub_test
+  REDIS_URL: redis://:ci-test-password@127.0.0.1:6380/0
+  # PRs below this share of covered *changed* lines get a warning (not a failure).
+  DIFF_COVERAGE_WARN_BELOW: "80"
+
 jobs:
-  test:
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
         with:
-          python-version: "3.12"
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --group dev
+      # Existing code still has violations, so only Python files touched by
+      # this PR (or push) are checked. Untouched files cannot break the build.
+      - name: Find changed Python files
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            base="origin/$BASE_REF"
+          else
+            base="$BEFORE_SHA"
+          fi
+          git rev-parse --verify "${base}^{commit}" >/dev/null
+          git diff --name-only --diff-filter=d "$base"...HEAD -- '*.py' \
+            | awk '!/^migrations\//' > changed-files.txt
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+      - name: Ruff lint and format check (PEP 8)
+        run: |
+          mapfile -t files < changed-files.txt
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No Python files changed."
+            exit 0
+          fi
+          uv run ruff check --output-format=github "${files[@]}"
+          uv run ruff format --check "${files[@]}"
 
-      - name: Install test dependencies
-        run: pip install -r requirements-test.txt
+  test:
+    name: Unit and integration tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # sticky coverage comment
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # diff-cover needs the base branch
 
-      - name: Run tests
-        run: python -m pytest
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen --group dev
+
+      - name: Start test database and Redis
+        run: docker compose -p cargohub-test -f docker-compose.yml -f docker-compose.test.yml up -d --wait
+
+      - name: Run migrations
+        run: uv run alembic upgrade head
+
+      - name: Unit tests
+        run: uv run pytest tests/unit --cov=src --cov-report=
+
+      - name: Integration tests
+        run: >
+          uv run pytest tests/integration --cov=src --cov-append
+          --cov-report=term-missing --cov-report=xml
+
+      - name: Check coverage of changed lines
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -eo pipefail
+          uv run diff-cover coverage.xml             --compare-branch="origin/$BASE_REF"             --markdown-report=diff-coverage.md             --fail-under=0 | tee diff-coverage.txt
+          if grep -q 'No lines with coverage information' diff-coverage.txt; then
+            pct=100 # nothing measurable changed
+          else
+            pct=$(grep -oE 'Coverage: [0-9]+' diff-coverage.txt | grep -oE '[0-9]+' | head -1)
+          fi
+          if [ -z "$pct" ]; then
+            echo "::error::Could not read diff coverage from diff-cover output."
+            exit 1
+          fi
+          echo "DIFF_COVERAGE=$pct" >> "$GITHUB_ENV"
+
+      - name: Warn on low coverage
+        if: github.event_name == 'pull_request'
+        run: |
+          if [ "$DIFF_COVERAGE" -lt "$DIFF_COVERAGE_WARN_BELOW" ]; then
+            echo "::warning title=Low coverage::Only ${DIFF_COVERAGE}% of changed lines are covered (warn below ${DIFF_COVERAGE_WARN_BELOW}%)."
+          fi
+
+      - name: Comment coverage on the PR
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: diff-coverage
+          path: diff-coverage.md
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: |
+            coverage.xml
+            diff-coverage.md
+          if-no-files-found: ignore
+
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose -p cargohub-test -f docker-compose.yml -f docker-compose.test.yml logs
+
+      - name: Stop services
+        if: always()
+        run: docker compose -p cargohub-test -f docker-compose.yml -f docker-compose.test.yml down -v
