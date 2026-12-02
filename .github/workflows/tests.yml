@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
   group: tests-${{ github.ref }}
@@ -38,27 +37,33 @@ jobs:
       # Existing code still has violations, so only Python files touched by
       # this PR (or push) are checked. Untouched files cannot break the build.
       - name: Find changed Python files
-        id: changed
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            base="origin/${{ github.base_ref }}"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            base="origin/$BASE_REF"
           else
-            base="${{ github.event.before }}"
+            base="$BEFORE_SHA"
           fi
-          files=$(git diff --name-only --diff-filter=d "$base"...HEAD -- '*.py'             | grep -v '^migrations/' || true)
-          echo "files<<EOF" >> "$GITHUB_OUTPUT"
-          echo "$files" >> "$GITHUB_OUTPUT"
-          echo "EOF" >> "$GITHUB_OUTPUT"
-      - name: Ruff lint (PEP 8)
-        if: steps.changed.outputs.files != ''
-        run: uv run ruff check --output-format=github ${{ steps.changed.outputs.files }}
-      - name: Ruff format check
-        if: steps.changed.outputs.files != ''
-        run: uv run ruff format --check ${{ steps.changed.outputs.files }}
+          git diff --name-only --diff-filter=d "$base"...HEAD -- '*.py'             | grep -v '^migrations/' > changed-files.txt || true
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+      - name: Ruff lint and format check (PEP 8)
+        run: |
+          mapfile -t files < changed-files.txt
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No Python files changed."
+            exit 0
+          fi
+          uv run ruff check --output-format=github "${files[@]}"
+          uv run ruff format --check "${files[@]}"
 
   test:
     name: Unit and integration tests
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # sticky coverage comment
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,13 +92,21 @@ jobs:
 
       - name: Check coverage of changed lines
         if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          uv run diff-cover coverage.xml \
-            --compare-branch=origin/${{ github.base_ref }} \
-            --markdown-report=diff-coverage.md \
-            --fail-under=0 | tee diff-coverage.txt
-          pct=$(grep -oE 'Coverage: [0-9]+' diff-coverage.txt | grep -oE '[0-9]+' | head -1 || true)
-          echo "DIFF_COVERAGE=${pct:-100}" >> "$GITHUB_ENV"
+          set -eo pipefail
+          uv run diff-cover coverage.xml             --compare-branch="origin/$BASE_REF"             --markdown-report=diff-coverage.md             --fail-under=0 | tee diff-coverage.txt
+          if grep -q 'No lines with coverage information' diff-coverage.txt; then
+            pct=100 # nothing measurable changed
+          else
+            pct=$(grep -oE 'Coverage: [0-9]+' diff-coverage.txt | grep -oE '[0-9]+' | head -1)
+          fi
+          if [ -z "$pct" ]; then
+            echo "::error::Could not read diff coverage from diff-cover output."
+            exit 1
+          fi
+          echo "DIFF_COVERAGE=$pct" >> "$GITHUB_ENV"
 
       - name: Warn on low coverage
         if: github.event_name == 'pull_request'

@@ -142,7 +142,7 @@ If TruffleHog flags a secret, removing it from the current diff is not enough: r
 Run the full test suite locally before opening a PR:
 
 ```bash
-python -m pytest
+uv run python -m pytest
 ```
 
 If you add a new resource, make sure its test file covers the same test categories as
