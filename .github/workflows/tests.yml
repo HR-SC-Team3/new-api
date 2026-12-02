@@ -6,20 +6,123 @@ on:
       - main
   pull_request:
 
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Throwaway credentials for the CI-only compose stack. Not secrets.
+  POSTGRES_PASSWORD: ci-test-password
+  REDIS_PASSWORD: ci-test-password
+  DATABASE_URL: postgresql://cargohub:ci-test-password@127.0.0.1:5434/cargohub_test
+  REDIS_URL: redis://:ci-test-password@127.0.0.1:6380/0
+  # PRs below this share of covered *changed* lines get a warning (not a failure).
+  DIFF_COVERAGE_WARN_BELOW: "80"
+
 jobs:
-  test:
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
         with:
-          python-version: "3.12"
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --group dev
+      # Existing code still has violations, so only Python files touched by
+      # this PR (or push) are checked. Untouched files cannot break the build.
+      - name: Find changed Python files
+        id: changed
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="origin/${{ github.base_ref }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          files=$(git diff --name-only --diff-filter=d "$base"...HEAD -- '*.py'             | grep -v '^migrations/' || true)
+          echo "files<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$files" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+      - name: Ruff lint (PEP 8)
+        if: steps.changed.outputs.files != ''
+        run: uv run ruff check --output-format=github ${{ steps.changed.outputs.files }}
+      - name: Ruff format check
+        if: steps.changed.outputs.files != ''
+        run: uv run ruff format --check ${{ steps.changed.outputs.files }}
 
-      - name: Install test dependencies
-        run: pip install -r requirements-test.txt
+  test:
+    name: Unit and integration tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # diff-cover needs the base branch
 
-      - name: Run tests
-        run: python -m pytest
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen --group dev
+
+      - name: Start test database and Redis
+        run: docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --wait
+
+      - name: Run migrations
+        run: uv run alembic upgrade head
+
+      - name: Unit tests
+        run: uv run pytest tests/unit --cov=src --cov-report=
+
+      - name: Integration tests
+        run: >
+          uv run pytest tests/integration --cov=src --cov-append
+          --cov-report=term-missing --cov-report=xml
+
+      - name: Check coverage of changed lines
+        if: github.event_name == 'pull_request'
+        run: |
+          uv run diff-cover coverage.xml \
+            --compare-branch=origin/${{ github.base_ref }} \
+            --markdown-report=diff-coverage.md \
+            --fail-under=0 | tee diff-coverage.txt
+          pct=$(grep -oE 'Coverage: [0-9]+' diff-coverage.txt | grep -oE '[0-9]+' | head -1 || true)
+          echo "DIFF_COVERAGE=${pct:-100}" >> "$GITHUB_ENV"
+
+      - name: Warn on low coverage
+        if: github.event_name == 'pull_request'
+        run: |
+          if [ "$DIFF_COVERAGE" -lt "$DIFF_COVERAGE_WARN_BELOW" ]; then
+            echo "::warning title=Low coverage::Only ${DIFF_COVERAGE}% of changed lines are covered (warn below ${DIFF_COVERAGE_WARN_BELOW}%)."
+          fi
+
+      - name: Comment coverage on the PR
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: diff-coverage
+          path: diff-coverage.md
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: |
+            coverage.xml
+            diff-coverage.md
+          if-no-files-found: ignore
+
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.test.yml logs
+
+      - name: Stop services
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.test.yml down -v
