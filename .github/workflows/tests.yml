@@ -38,12 +38,15 @@ jobs:
       # this PR (or push) are checked. Untouched files cannot break the build.
       - name: Find changed Python files
         run: |
+          set -euo pipefail
           if [ "$EVENT_NAME" = "pull_request" ]; then
             base="origin/$BASE_REF"
           else
             base="$BEFORE_SHA"
           fi
-          git diff --name-only --diff-filter=d "$base"...HEAD -- '*.py'             | grep -v '^migrations/' > changed-files.txt || true
+          git rev-parse --verify "${base}^{commit}" >/dev/null
+          git diff --name-only --diff-filter=d "$base"...HEAD -- '*.py' \
+            | awk '!/^migrations\//' > changed-files.txt
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
@@ -77,7 +80,7 @@ jobs:
         run: uv sync --frozen --group dev
 
       - name: Start test database and Redis
-        run: docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --wait
+        run: docker compose -p cargohub-test -f docker-compose.yml -f docker-compose.test.yml up -d --wait
 
       - name: Run migrations
         run: uv run alembic upgrade head
@@ -134,8 +137,8 @@ jobs:
 
       - name: Show service logs on failure
         if: failure()
-        run: docker compose -f docker-compose.yml -f docker-compose.test.yml logs
+        run: docker compose -p cargohub-test -f docker-compose.yml -f docker-compose.test.yml logs
 
       - name: Stop services
         if: always()
-        run: docker compose -f docker-compose.yml -f docker-compose.test.yml down -v
+        run: docker compose -p cargohub-test -f docker-compose.yml -f docker-compose.test.yml down -v
