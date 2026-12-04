@@ -1,8 +1,14 @@
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, NonNegativeFloat, NonNegativeInt, PositiveInt, ConfigDict, Field
-
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    NonNegativeFloat,
+    NonNegativeInt,
+    PositiveInt,
+)
 
 MAX_INT32 = 2_147_483_647
 PositiveInt32 = Annotated[int, Field(gt=0, le=MAX_INT32)]
@@ -61,11 +67,23 @@ class Supplier(BaseModel):
 
 
 class ItemGroup(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     created_at: datetime | None = None
     updated_at: datetime | None = None
     id: PositiveInt
     name: str
-    description: str
+    description: str | None = None
+
+
+class ItemGroupCreate(BaseModel):
+    # No id: the server generates it, and an id from the client is ignored.
+    name: str
+    description: str | None = None
+
+
+class ItemGroupInput(ItemGroupCreate):
+    # Optional: PUT takes the id from the URL.
+    id: PositiveInt32 | None = None
 
 
 class Inventory(BaseModel):
@@ -106,6 +124,7 @@ class Transfer(BaseModel):
     transfer_status: str
     items: list[ItemAmount]
 
+
 class Shipment(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -119,7 +138,8 @@ class Shipment(BaseModel):
     shipping_method: str
     payment_type: str
     items: list[ItemAmount] | None = None
-    
+
+
 class Client(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -133,14 +153,16 @@ class Client(BaseModel):
     contact_name: str
     contact_phone: str
     contact_email: str
-    
+
+
 class ItemType(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
     id: PositiveInt
     name: str
     description: str
-    
+
+
 class Item(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: PositiveInt
@@ -162,8 +184,9 @@ class Item(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
-class ItemInput(BaseModel):
-    id: PositiveInt32
+
+class ItemCreate(BaseModel):
+    # No id: the server generates it, and an id from the client is ignored.
     code: str
     description: str | None = None
     barcode: str | None = None
@@ -179,6 +202,10 @@ class ItemInput(BaseModel):
     order_multiple: PositiveInt32 | None = None
     supplier_id: PositiveInt32 | None = None
     supplier_sku: str | None = None
+
+
+class ItemInput(ItemCreate):
+    id: PositiveInt32
 
 
 class InventoryTotals(BaseModel):

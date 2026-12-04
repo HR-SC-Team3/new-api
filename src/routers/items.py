@@ -1,28 +1,41 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy.exc import IntegrityError
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Request,
+    Response,
+    status,
+)
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 
+from db import get_session_factory
+from models import (
+    Inventory as InventoryModel,
+)
 from models import (
     Item as ItemModel,
-    Inventory as InventoryModel,
-    ItemLine,
+)
+from models import (
     ItemGroup,
+    ItemLine,
     ItemType,
     Supplier,
 )
-
-from db import get_session_factory
-
+from schema_validations import (
+    Inventory as InventorySchema,
+)
+from schema_validations import (
+    InventoryTotals,
+    ItemCreate,
+    ItemInput,
+)
 from schema_validations import (
     Item as ItemSchema,
-    ItemInput,
-    Inventory as InventorySchema,
-    InventoryTotals,
 )
 
 MAX_ITEM_ID = 2_147_483_647
 MIN_ITEM_ID = 1
-
 
 
 def require_json_content_type(request: Request) -> None:
@@ -51,15 +64,11 @@ def parse_id(id: str) -> int:
         item_id = int(id)
     except ValueError:
         raise HTTPException(
-            status_code=400,
-            detail="Invalid item ID"
-        )
+            status_code=400, detail="Invalid item ID"
+        ) from None
 
     if not MIN_ITEM_ID <= item_id <= MAX_ITEM_ID:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid item ID"
-        )
+        raise HTTPException(status_code=400, detail="Invalid item ID")
 
     return item_id
 
@@ -79,7 +88,7 @@ def check_foreign_keys(session, data):
             raise HTTPException(
                 status_code=400,
                 detail=f"Invalid {field}",
-            )
+            ) from None
 
 
 @router.get("", response_model=list[ItemSchema])
@@ -106,17 +115,11 @@ def get_item(id: str):
         return item
 
 
-@router.post("", response_model=ItemSchema, status_code=status.HTTP_201_CREATED)
-def create_item(data: ItemInput, response: Response):
+@router.post(
+    "", response_model=ItemSchema, status_code=status.HTTP_201_CREATED
+)
+def create_item(data: ItemCreate, response: Response):
     with get_session_factory()() as session:
-
-        # Check whether the item ID already exists.
-        if session.get(ItemModel, data.id) is not None:
-            raise HTTPException(
-                status_code=409,
-                detail="Item already exists",
-            )
-
         check_foreign_keys(session, data)
 
         item = ItemModel(**data.model_dump())
@@ -130,8 +133,9 @@ def create_item(data: ItemInput, response: Response):
             session.rollback()
             raise HTTPException(
                 status_code=409,
-                detail="Could not create item because of a database constraint",
-            )
+                detail="Could not create item because of a "
+                "database constraint",
+            ) from None
 
         response.headers["Location"] = f"/api/v1/items/{item.id}"
 
@@ -143,7 +147,6 @@ def save_item(id: str, data: ItemInput):
     item_id = parse_id(id)
 
     with get_session_factory()() as session:
-
         item = session.get(ItemModel, item_id)
 
         if item is None:
@@ -171,8 +174,9 @@ def save_item(id: str, data: ItemInput):
             session.rollback()
             raise HTTPException(
                 status_code=409,
-                detail="Could not update item because of a database constraint",
-            )
+                detail="Could not update item because of a "
+                "database constraint",
+            ) from None
 
         return item
 
@@ -182,7 +186,6 @@ def delete_item(id: str):
     item_id = parse_id(id)
 
     with get_session_factory()() as session:
-
         item = session.get(ItemModel, item_id)
 
         if item is None:
@@ -199,8 +202,9 @@ def delete_item(id: str):
             session.rollback()
             raise HTTPException(
                 status_code=409,
-                detail="Cannot delete item because it is being used by another resource",
-            )
+                detail="Cannot delete item because it is being used by "
+                "another resource",
+            ) from None
 
         return {"detail": "Item deleted successfully"}
 
@@ -214,7 +218,6 @@ def get_item_inventory(id: str):
     item_id = parse_id(id)
 
     with get_session_factory()() as session:
-
         item = session.get(ItemModel, item_id)
 
         if item is None:
@@ -232,16 +235,18 @@ def get_item_inventory(id: str):
         result = []
 
         for record in inventory:
-            result.append({
-                "item_id": record.item_id,
-                "location_id": record.location_id,
-                "quantity_on_hand": record.quantity_on_hand or 0,
-                "quantity_expected": record.quantity_expected or 0,
-                "quantity_ordered": record.quantity_ordered or 0,
-                "quantity_allocated": record.quantity_allocated or 0,
-                "created_at": record.created_at,
-                "updated_at": record.updated_at,
-            })
+            result.append(
+                {
+                    "item_id": record.item_id,
+                    "location_id": record.location_id,
+                    "quantity_on_hand": record.quantity_on_hand or 0,
+                    "quantity_expected": record.quantity_expected or 0,
+                    "quantity_ordered": record.quantity_ordered or 0,
+                    "quantity_allocated": record.quantity_allocated or 0,
+                    "created_at": record.created_at,
+                    "updated_at": record.updated_at,
+                }
+            )
 
         return result
 
@@ -255,7 +260,6 @@ def get_item_inventory_totals(id: str):
     item_id = parse_id(id)
 
     with get_session_factory()() as session:
-
         item = session.get(ItemModel, item_id)
 
         if item is None:
@@ -269,15 +273,12 @@ def get_item_inventory_totals(id: str):
                 func.coalesce(
                     func.sum(InventoryModel.quantity_on_hand), 0
                 ).label("quantity_on_hand"),
-
                 func.coalesce(
                     func.sum(InventoryModel.quantity_expected), 0
                 ).label("quantity_expected"),
-
                 func.coalesce(
                     func.sum(InventoryModel.quantity_ordered), 0
                 ).label("quantity_ordered"),
-
                 func.coalesce(
                     func.sum(InventoryModel.quantity_allocated), 0
                 ).label("quantity_allocated"),
