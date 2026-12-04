@@ -20,10 +20,10 @@ the first try.
 ## Before you start
 
 1. Fork or branch from `main`.
-2. Install test dependencies:
+2. Install dependencies (including test and lint tools) with [uv](https://docs.astral.sh/uv/):
 
     ```bash
-    pip install -r requirements-test.txt
+    uv sync --group dev
     ```
 
 3. Make your changes, add or update tests, and run the test suite locally before
@@ -142,7 +142,7 @@ If TruffleHog flags a secret, removing it from the current diff is not enough: r
 Run the full test suite locally before opening a PR:
 
 ```bash
-python -m pytest
+uv run python -m pytest
 ```
 
 If you add a new resource, make sure its test file covers the same test categories as
