@@ -17,7 +17,6 @@ import uuid
 
 import pytest
 import requests
-
 from schemas import ItemGroup
 
 
@@ -122,7 +121,9 @@ def test_response_content_type_is_json(base_url, user_headers):
     headers = _get_headers(user_headers)
     response = requests.get(_url(base_url), headers=headers)
 
-    assert response.headers.get("Content-Type", "").startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
 
 def test_response_time_is_reasonable(base_url, user_headers):
@@ -133,9 +134,9 @@ def test_response_time_is_reasonable(base_url, user_headers):
     elapsed = time.monotonic() - start
 
     assert response.status_code == 200
-    assert (
-        elapsed < 0.5
-    ), f"GET /item_groups took {elapsed:.2f}s, which is unreasonably slow"
+    assert elapsed < 0.5, (
+        f"GET /item_groups took {elapsed:.2f}s, which is unreasonably slow"
+    )
 
 
 @pytest.mark.parametrize(
@@ -164,7 +165,9 @@ def test_query_params_are_ignored(base_url, user_headers, params):
 )
 def test_query_param_limit_is_honoured(base_url, user_headers):
     headers = _get_headers(user_headers)
-    response = requests.get(_url(base_url), headers=headers, params={"limit": 1})
+    response = requests.get(
+        _url(base_url), headers=headers, params={"limit": 1}
+    )
 
     assert response.status_code == 200
     assert len(response.json()) <= 1
@@ -176,7 +179,9 @@ def test_query_param_limit_is_honoured(base_url, user_headers):
 )
 def test_query_param_filter_is_honoured(base_url, user_headers):
     headers = _get_headers(user_headers)
-    response = requests.get(_url(base_url), headers=headers, params={"name": "Vers"})
+    response = requests.get(
+        _url(base_url), headers=headers, params={"name": "Vers"}
+    )
 
     assert response.status_code == 200
     assert all(row["name"] == "Vers" for row in response.json())
@@ -188,7 +193,9 @@ def test_query_param_filter_is_honoured(base_url, user_headers):
 )
 def test_query_param_sort_is_honoured(base_url, user_headers):
     headers = _get_headers(user_headers)
-    response = requests.get(_url(base_url), headers=headers, params={"sort": "name"})
+    response = requests.get(
+        _url(base_url), headers=headers, params={"sort": "name"}
+    )
 
     values = [row["name"] for row in response.json()]
     assert values == sorted(values)
@@ -221,7 +228,9 @@ def test_missing_api_key_is_rejected_with_401(base_url):
 
 
 def test_invalid_api_key_is_rejected_with_401(base_url):
-    response = requests.get(_url(base_url), headers={"API_KEY": "not-a-real-key"})
+    response = requests.get(
+        _url(base_url), headers={"API_KEY": "not-a-real-key"}
+    )
 
     assert response.status_code == 401
 
@@ -233,15 +242,18 @@ def test_invalid_api_key_is_rejected_with_401(base_url):
         "empty body and no Content-Type header at all, unlike success "
         "responses which are always application/json. There is no "
         "consistent error schema across the API to assert against. "
-        'Redesign suggestion: every error response should return a JSON '
-        'body with a stable shape, e.g. {"error": {"code": ..., "message": ...}}.'
+        "Redesign suggestion: every error response should return a JSON "
+        "body with a stable shape, e.g. "
+        '{"error": {"code": ..., "message": ...}}.'
     ),
 )
 def test_error_response_has_consistent_json_schema(base_url):
     response = requests.get(f"{base_url}/api/v1/item_groups")
 
     assert response.status_code == 401
-    assert response.headers.get("Content-Type", "").startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
     body = response.json()
     assert "error" in body
 
@@ -274,7 +286,9 @@ def test_get_item_group_by_id_returns_200_with_correct_resource(
     existing = created_item_group
     headers = _get_headers(user_headers)
 
-    response = requests.get(_url(base_url, f"/{existing['id']}"), headers=headers)
+    response = requests.get(
+        _url(base_url, f"/{existing['id']}"), headers=headers
+    )
 
     assert response.status_code == 200
     assert response.json() == existing
@@ -286,7 +300,9 @@ def test_get_item_group_by_id_matches_documented_schema(
     existing = created_item_group
     headers = _get_headers(user_headers)
 
-    response = requests.get(_url(base_url, f"/{existing['id']}"), headers=headers)
+    response = requests.get(
+        _url(base_url, f"/{existing['id']}"), headers=headers
+    )
 
     ItemGroup.model_validate(response.json())
 
@@ -326,9 +342,13 @@ def test_get_item_group_by_id_response_content_type_is_json(
     existing = created_item_group
     headers = _get_headers(user_headers)
 
-    response = requests.get(_url(base_url, f"/{existing['id']}"), headers=headers)
+    response = requests.get(
+        _url(base_url, f"/{existing['id']}"), headers=headers
+    )
 
-    assert response.headers.get("Content-Type", "").startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
 
 def test_get_item_group_by_malformed_id_error_leaks_no_internal_details(
@@ -338,7 +358,13 @@ def test_get_item_group_by_malformed_id_error_leaks_no_internal_details(
     response = requests.get(_url(base_url, "/not-an-id"), headers=headers)
 
     text_lower = response.text.lower()
-    for leak_indicator in ("traceback", "exception", "valueerror", 'file "', "line "):
+    for leak_indicator in (
+        "traceback",
+        "exception",
+        "valueerror",
+        'file "',
+        "line ",
+    ):
         assert leak_indicator not in text_lower
 
 
@@ -354,7 +380,9 @@ def test_post_item_group_returns_created_resource_with_id(
     headers = _get_headers(user_headers, method="post")
     payload = {"name": "Test Group", "description": "A group for testing"}
 
-    response = _post_item_group(base_url, headers, cleanup_item_groups, json=payload)
+    response = _post_item_group(
+        base_url, headers, cleanup_item_groups, json=payload
+    )
 
     assert response.status_code == 201
     body = response.json()
@@ -377,7 +405,10 @@ def test_post_item_group_response_points_to_new_resource(
     assert response.status_code == 201
     assert "Location" in response.headers
 
-def test_post_item_group_missing_required_fields_returns_400(base_url, user_headers):
+
+def test_post_item_group_missing_required_fields_returns_400(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(_url(base_url), headers=headers, json={})
@@ -385,7 +416,9 @@ def test_post_item_group_missing_required_fields_returns_400(base_url, user_head
     assert response.status_code in (400, 422)
 
 
-def test_post_item_group_invalid_field_type_is_rejected(base_url, user_headers):
+def test_post_item_group_invalid_field_type_is_rejected(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
@@ -413,7 +446,8 @@ def test_post_item_group_existing_id_is_ignored(
     assert response.status_code == 201
     assert response.json()["id"] != existing["id"]
     original = requests.get(
-        _url(base_url, f"/{existing['id']}"), headers=_get_headers(user_headers)
+        _url(base_url, f"/{existing['id']}"),
+        headers=_get_headers(user_headers),
     )
     assert original.json() == existing
 
@@ -432,7 +466,9 @@ def test_post_item_group_is_immediately_retrievable(
     assert created_id != payload["id"]
 
     get_headers = _get_headers(user_headers)
-    get_response = requests.get(_url(base_url, f"/{created_id}"), headers=get_headers)
+    get_response = requests.get(
+        _url(base_url, f"/{created_id}"), headers=get_headers
+    )
 
     assert get_response.status_code == 200
     assert get_response.json() is not None
@@ -481,7 +517,9 @@ def test_post_item_group_missing_id_gets_generated_id_and_lookups_stay_clean(
         "for this resource."
     )
 )
-def test_post_item_group_invalid_foreign_key_is_rejected(base_url, user_headers):
+def test_post_item_group_invalid_foreign_key_is_rejected(
+    base_url, user_headers
+):
     pass
 
 
@@ -491,7 +529,9 @@ def test_post_item_group_requires_authentication(base_url):
     assert response.status_code == 401
 
 
-def test_post_item_group_insufficient_permissions_returns_403(base_url, user_headers):
+def test_post_item_group_insufficient_permissions_returns_403(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers, method="post", allowed=False)
     response = requests.post(
         _url(base_url), headers=headers, json={"name": "Forbidden Group"}
@@ -500,26 +540,34 @@ def test_post_item_group_insufficient_permissions_returns_403(base_url, user_hea
     assert response.status_code == 403
 
 
-def test_post_item_group_wrong_content_type_is_rejected(base_url, user_headers):
+def test_post_item_group_wrong_content_type_is_rejected(
+    base_url, user_headers
+):
     headers = {
         **_get_headers(user_headers, method="post"),
         "Content-Type": "text/plain",
     }
 
     response = requests.post(
-        _url(base_url), headers=headers, data=json.dumps({"name": "Plain Text Group"})
+        _url(base_url),
+        headers=headers,
+        data=json.dumps({"name": "Plain Text Group"}),
     )
 
     assert response.status_code == 415
 
 
-def test_post_item_group_malformed_json_body_returns_400(base_url, user_headers):
+def test_post_item_group_malformed_json_body_returns_400(
+    base_url, user_headers
+):
     headers = {
         **_get_headers(user_headers, method="post"),
         "Content-Type": "application/json",
     }
 
-    response = requests.post(_url(base_url), headers=headers, data="{not valid json")
+    response = requests.post(
+        _url(base_url), headers=headers, data="{not valid json"
+    )
 
     assert response.status_code in (400, 422)
 
@@ -532,7 +580,9 @@ def test_post_item_group_malformed_json_body_leaks_no_internal_details(
         "Content-Type": "application/json",
     }
 
-    response = requests.post(_url(base_url), headers=headers, data="{not valid json")
+    response = requests.post(
+        _url(base_url), headers=headers, data="{not valid json"
+    )
 
     text_lower = response.text.lower()
     for leak_indicator in (
@@ -565,7 +615,9 @@ def test_put_item_group_valid_payload_returns_200(
     assert response.status_code == 200
 
 
-def test_put_item_group_update_is_persisted(base_url, user_headers, created_item_group):
+def test_put_item_group_update_is_persisted(
+    base_url, user_headers, created_item_group
+):
     existing = created_item_group
     headers = _get_headers(user_headers, method="put")
 
@@ -588,7 +640,11 @@ def test_put_item_group_nonexistent_id_returns_404(base_url, user_headers):
     response = requests.put(
         _url(base_url, "/999999"),
         headers=headers,
-        json={"id": 999999, "name": "Ghost Group", "description": "A group of ghosts"},
+        json={
+            "id": 999999,
+            "name": "Ghost Group",
+            "description": "A group of ghosts",
+        },
     )
 
     assert response.status_code == 404
@@ -628,17 +684,23 @@ def test_put_item_group_replaces_the_whole_record_per_source(
         "validate on update. N/A for this resource."
     )
 )
-def test_put_item_group_invalid_foreign_key_is_rejected(base_url, user_headers):
+def test_put_item_group_invalid_foreign_key_is_rejected(
+    base_url, user_headers
+):
     pass
 
 
 def test_put_item_group_requires_authentication(base_url):
-    response = requests.put(_url(base_url, "/1"), json={"name": "No Auth Group"})
+    response = requests.put(
+        _url(base_url, "/1"), json={"name": "No Auth Group"}
+    )
 
     assert response.status_code == 401
 
 
-def test_put_item_group_insufficient_permissions_returns_403(base_url, user_headers):
+def test_put_item_group_insufficient_permissions_returns_403(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers, method="put", allowed=False)
     response = requests.put(
         _url(base_url, "/1"), headers=headers, json={"name": "Forbidden Group"}
@@ -659,7 +721,9 @@ def test_delete_item_group_valid_id_returns_200(
     existing = created_item_group
     headers = _get_headers(user_headers, method="delete")
 
-    response = requests.delete(_url(base_url, f"/{existing['id']}"), headers=headers)
+    response = requests.delete(
+        _url(base_url, f"/{existing['id']}"), headers=headers
+    )
 
     assert response.status_code in (200, 204)
 
@@ -704,8 +768,12 @@ def test_delete_item_group_repeated_delete_returns_404_not_200(
     existing = created_item_group
     headers = _get_headers(user_headers, method="delete")
 
-    first = requests.delete(_url(base_url, f"/{existing['id']}"), headers=headers)
-    second = requests.delete(_url(base_url, f"/{existing['id']}"), headers=headers)
+    first = requests.delete(
+        _url(base_url, f"/{existing['id']}"), headers=headers
+    )
+    second = requests.delete(
+        _url(base_url, f"/{existing['id']}"), headers=headers
+    )
 
     assert first.status_code in (200, 204)
     assert second.status_code == 404
@@ -718,15 +786,19 @@ def test_delete_item_group_referenced_by_items_is_handled_deliberately(
     headers = _get_headers(user_headers, method="delete")
 
     items_before = requests.get(
-        _url(base_url, f"/{existing['id']}/items"), headers=_get_headers(user_headers)
+        _url(base_url, f"/{existing['id']}/items"),
+        headers=_get_headers(user_headers),
     ).json()
     assert items_before, "fixture item group is expected to have items"
 
-    response = requests.delete(_url(base_url, f"/{existing['id']}"), headers=headers)
+    response = requests.delete(
+        _url(base_url, f"/{existing['id']}"), headers=headers
+    )
 
     assert response.status_code in (400, 409)
     items_after = requests.get(
-        _url(base_url, f"/{existing['id']}/items"), headers=_get_headers(user_headers)
+        _url(base_url, f"/{existing['id']}/items"),
+        headers=_get_headers(user_headers),
     ).json()
     assert items_after == items_before
 
@@ -808,7 +880,9 @@ def test_get_item_group_items_ids_are_consistent_with_items_endpoint(
         assert direct.json() == item
 
 
-def test_get_item_group_items_nonexistent_parent_returns_404(base_url, user_headers):
+def test_get_item_group_items_nonexistent_parent_returns_404(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers)
 
     response = requests.get(_url(base_url, "/999999/items"), headers=headers)
@@ -840,7 +914,9 @@ def test_get_item_group_items_response_content_type_is_json(
         _url(base_url, f"/{created_item_group['id']}/items"), headers=headers
     )
 
-    assert response.headers.get("Content-Type", "").startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
 
 # endregion

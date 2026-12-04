@@ -2,14 +2,19 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.exc import IntegrityError
 
 from db import get_session_factory
-from models import Item as ItemModel, ItemGroup as ItemGroupModel
+from models import Item as ItemModel
+from models import ItemGroup as ItemGroupModel
 from routers.items import require_json_content_type
 from schema_validations import (
     MAX_INT32,
-    Item as ItemSchema,
-    ItemGroup as ItemGroupSchema,
     ItemGroupCreate,
     ItemGroupInput,
+)
+from schema_validations import (
+    Item as ItemSchema,
+)
+from schema_validations import (
+    ItemGroup as ItemGroupSchema,
 )
 
 router = APIRouter(
@@ -23,7 +28,9 @@ def parse_id(id: str) -> int:
     try:
         item_group_id = int(id)
     except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid item group ID")
+        raise HTTPException(
+            status_code=400, detail="Invalid item group ID"
+        ) from None
 
     if not 1 <= item_group_id <= MAX_INT32:
         raise HTTPException(status_code=400, detail="Invalid item group ID")
@@ -54,7 +61,9 @@ def get_item_group(id: str):
         return get_or_404(session, item_group_id)
 
 
-@router.post("", response_model=ItemGroupSchema, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "", response_model=ItemGroupSchema, status_code=status.HTTP_201_CREATED
+)
 def create_item_group(data: ItemGroupCreate, response: Response):
     with get_session_factory()() as session:
         item_group = ItemGroupModel(**data.model_dump())
@@ -79,7 +88,7 @@ def update_item_group(id: str, data: ItemGroupInput):
             raise HTTPException(
                 status_code=400,
                 detail="The item group ID in the body must match the URL",
-            )
+            ) from None
 
         for field, value in data.model_dump(exclude={"id"}).items():
             setattr(item_group, field, value)
@@ -92,8 +101,9 @@ def update_item_group(id: str, data: ItemGroupInput):
             session.rollback()
             raise HTTPException(
                 status_code=409,
-                detail="Could not update item group because of a database constraint",
-            )
+                detail="Could not update item group because of a "
+                "database constraint",
+            ) from None
 
         return item_group
 
@@ -110,12 +120,13 @@ def delete_item_group(id: str):
             session.commit()
 
         except IntegrityError:
-            # item.item_group_id has a foreign key, so no item can be left dangling.
+            # The item.item_group_id foreign key blocks a dangling id.
             session.rollback()
             raise HTTPException(
                 status_code=409,
-                detail="Cannot delete item group because items still reference it",
-            )
+                detail="Cannot delete item group because items still "
+                "reference it",
+            ) from None
 
         return {"detail": "Item group deleted successfully"}
 

@@ -1,8 +1,14 @@
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, NonNegativeFloat, NonNegativeInt, PositiveInt, ConfigDict, Field
-
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    NonNegativeFloat,
+    NonNegativeInt,
+    PositiveInt,
+)
 
 MAX_INT32 = 2_147_483_647
 PositiveInt32 = Annotated[int, Field(gt=0, le=MAX_INT32)]
@@ -118,6 +124,7 @@ class Transfer(BaseModel):
     transfer_status: str
     items: list[ItemAmount]
 
+
 class Shipment(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -131,7 +138,8 @@ class Shipment(BaseModel):
     shipping_method: str
     payment_type: str
     items: list[ItemAmount] | None = None
-    
+
+
 class Client(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -145,14 +153,16 @@ class Client(BaseModel):
     contact_name: str
     contact_phone: str
     contact_email: str
-    
+
+
 class ItemType(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
     id: PositiveInt
     name: str
     description: str
-    
+
+
 class Item(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: PositiveInt
@@ -173,6 +183,7 @@ class Item(BaseModel):
     supplier_sku: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
+
 
 class ItemCreate(BaseModel):
     # No id: the server generates it, and an id from the client is ignored.
