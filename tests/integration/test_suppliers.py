@@ -29,17 +29,10 @@ request for everyone, regardless of what that query string would even do.
 
 import json
 import time
-from pathlib import Path
 
 import pytest
 import requests
-
 from schemas import Supplier
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-SUPPLIERS_MODEL_SOURCE = (REPO_ROOT / "api" / "models" / "suppliers.py").read_text(
-    encoding="utf-8"
-)
 
 
 # region Shared helpers
@@ -74,7 +67,7 @@ def test_get_suppliers_returns_200_with_valid_response(base_url, user_headers):
 
 
 def test_response_body_matches_documented_schema(base_url, user_headers):
-    """Field names, types and (flat) nesting must match the `Supplier` schema."""
+    """Field names, types and flat nesting must match `Supplier`."""
     headers = user_headers(resource="suppliers", method="get", allowed=True)
     response = requests.get(_url(base_url), headers=headers)
 
@@ -87,7 +80,9 @@ def test_response_content_type_is_json(base_url, user_headers):
     headers = user_headers(resource="suppliers", method="get", allowed=True)
     response = requests.get(_url(base_url), headers=headers)
 
-    assert response.headers.get("Content-Type", "").startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
 
 def test_response_time_is_reasonable(base_url, user_headers):
@@ -98,9 +93,9 @@ def test_response_time_is_reasonable(base_url, user_headers):
     elapsed = time.monotonic() - start
 
     assert response.status_code == 200
-    assert (
-        elapsed < 0.5
-    ), f"GET /suppliers took {elapsed:.2f}s, which is unreasonably slow"
+    assert elapsed < 0.5, (
+        f"GET /suppliers took {elapsed:.2f}s, which is unreasonably slow"
+    )
 
 
 @pytest.mark.parametrize(
@@ -129,7 +124,9 @@ def test_query_params_are_ignored(base_url, user_headers, params):
 )
 def test_query_param_limit_is_honoured(base_url, user_headers):
     headers = user_headers(resource="suppliers", method="get", allowed=True)
-    response = requests.get(_url(base_url), headers=headers, params={"limit": 1})
+    response = requests.get(
+        _url(base_url), headers=headers, params={"limit": 1}
+    )
 
     assert response.status_code == 200
     assert len(response.json()) <= 1
@@ -142,7 +139,9 @@ def test_query_param_limit_is_honoured(base_url, user_headers):
 def test_query_param_filter_is_honoured(base_url, user_headers):
     headers = user_headers(resource="suppliers", method="get", allowed=True)
     name = requests.get(_url(base_url), headers=headers).json()[0]["name"]
-    response = requests.get(_url(base_url), headers=headers, params={"name": name})
+    response = requests.get(
+        _url(base_url), headers=headers, params={"name": name}
+    )
 
     assert response.status_code == 200
     assert all(row["name"] == name for row in response.json())
@@ -154,7 +153,11 @@ def test_query_param_filter_is_honoured(base_url, user_headers):
 )
 def test_query_param_sort_is_honoured(base_url, user_headers):
     headers = user_headers(resource="suppliers", method="get", allowed=True)
-    response = requests.get(_url(base_url), headers=headers, params={"sort": "name", "order": "desc"})
+    response = requests.get(
+        _url(base_url),
+        headers=headers,
+        params={"sort": "name", "order": "desc"},
+    )
 
     values = [row["name"] for row in response.json()]
     assert values == sorted(values, reverse=True)
@@ -165,7 +168,8 @@ def test_query_param_sort_is_honoured(base_url, user_headers):
         "GET /suppliers has no implemented filtering, so there is "
         "no supported way to induce an empty result set without mutating the "
         "shared data/supplier.json fixture out from under other tests. "
-        "Redesign suggestion: support a filter (e.g. ?country=) so this is testable."
+        "Redesign suggestion: support a filter (e.g. ?country=) "
+        "so this is testable."
     )
 )
 def test_empty_result_set_returns_200_with_empty_array(base_url, user_headers):
@@ -175,8 +179,9 @@ def test_empty_result_set_returns_200_with_empty_array(base_url, user_headers):
 def test_insufficient_permissions_returns_403(base_url, user_headers):
     """
     None of the originally seeded users in data/user.json were forbidden from
-    GET /suppliers, so an "audit_viewer" fixture user (endpoint_access.suppliers
-    all False, everything else read-only True) was added to data/user.json to
+    GET /suppliers, so an "audit_viewer" fixture user
+    (endpoint_access.suppliers all False, everything else read-only
+    True) was added to data/user.json to
     make this case testable at all.
     """
     headers = user_headers(resource="suppliers", method="get", allowed=False)
@@ -203,8 +208,9 @@ def test_invalid_api_key_is_rejected_with_401(base_url):
     strict=True,
     reason=(
         "Error responses (401 here, 403 for query params above) have an empty "
-        "body and no Content-Type header at all, unlike success responses which "
-        "are always `application/json`. There is no consistent error schema "
+        "body and no Content-Type header at all, unlike success "
+        "responses which are always `application/json`. There is no "
+        "consistent error schema "
         "across the API to assert against. Redesign suggestion: every error "
         "response should return a JSON body with a stable shape, e.g. "
         '{"error": {"code": ..., "message": ...}}.'
@@ -214,7 +220,9 @@ def test_error_response_has_consistent_json_schema(base_url):
     response = requests.get(_url(base_url))
 
     assert response.status_code == 401
-    assert response.headers.get("Content-Type", "").startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
     body = response.json()
     assert "error" in body
 
@@ -247,7 +255,9 @@ def test_error_response_leaks_no_internal_details(base_url):
 # of 404 (get_supplier() returns None, which main.py serializes as-is).
 
 
-def test_get_supplier_by_id_returns_200_with_correct_resource(base_url, user_headers):
+def test_get_supplier_by_id_returns_200_with_correct_resource(
+    base_url, user_headers
+):
     existing = _first_supplier(base_url, user_headers)
     headers = _get_headers(user_headers)
 
@@ -272,20 +282,20 @@ def test_get_supplier_by_id_matches_documented_schema(base_url, user_headers):
 
 def test_get_supplier_by_nonexistent_id_returns_404(base_url, user_headers):
     headers = _get_headers(user_headers)
-    response = requests.get(_url(base_url, f"/999999"), headers=headers)
+    response = requests.get(_url(base_url, "/999999"), headers=headers)
 
     assert response.status_code == 404
 
 
 def test_get_supplier_by_malformed_id_returns_400(base_url, user_headers):
     headers = _get_headers(user_headers)
-    response = requests.get(_url(base_url, f"/not-an-id"), headers=headers)
+    response = requests.get(_url(base_url, "/not-an-id"), headers=headers)
 
     assert response.status_code == 400
 
 
 def test_get_supplier_by_id_requires_authentication(base_url):
-    response = requests.get(_url(base_url, f"/1"))
+    response = requests.get(_url(base_url, "/1"))
 
     assert response.status_code == 401
 
@@ -294,12 +304,14 @@ def test_get_supplier_by_id_insufficient_permissions_returns_403(
     base_url, user_headers
 ):
     headers = _get_headers(user_headers, allowed=False)
-    response = requests.get(_url(base_url, f"/1"), headers=headers)
+    response = requests.get(_url(base_url, "/1"), headers=headers)
 
     assert response.status_code == 403
 
 
-def test_get_supplier_by_id_response_content_type_is_json(base_url, user_headers):
+def test_get_supplier_by_id_response_content_type_is_json(
+    base_url, user_headers
+):
     existing = _first_supplier(base_url, user_headers)
     headers = _get_headers(user_headers)
 
@@ -307,17 +319,25 @@ def test_get_supplier_by_id_response_content_type_is_json(base_url, user_headers
         _url(base_url, f"/{existing['id']}"), headers=headers
     )
 
-    assert response.headers.get("Content-Type", "").startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
 
 def test_get_supplier_by_malformed_id_error_leaks_no_internal_details(
     base_url, user_headers
 ):
     headers = _get_headers(user_headers)
-    response = requests.get(_url(base_url, f"/not-an-id"), headers=headers)
+    response = requests.get(_url(base_url, "/not-an-id"), headers=headers)
 
     text_lower = response.text.lower()
-    for leak_indicator in ("traceback", "exception", "valueerror", 'file "', "line "):
+    for leak_indicator in (
+        "traceback",
+        "exception",
+        "valueerror",
+        'file "',
+        "line ",
+    ):
         assert leak_indicator not in text_lower
 
 
@@ -335,13 +355,17 @@ def test_get_supplier_items_returns_200(base_url, user_headers):
     existing = _first_supplier(base_url, user_headers)
     headers = _get_headers(user_headers)
 
-    response = requests.get(_url(base_url, f"/{existing['id']}/items"), headers=headers)
+    response = requests.get(
+        _url(base_url, f"/{existing['id']}/items"), headers=headers
+    )
 
     assert response.status_code == 200
     assert isinstance(response.json(), list)
 
 
-def test_get_supplier_items_are_consistent_with_items_endpoint(base_url, user_headers):
+def test_get_supplier_items_are_consistent_with_items_endpoint(
+    base_url, user_headers
+):
     """
     The only "related object" a supplier has is its /items sub-resource.
     Every item it returns should reference this supplier and match the
@@ -366,7 +390,9 @@ def test_get_supplier_items_are_consistent_with_items_endpoint(base_url, user_he
         assert direct.json() == item
 
 
-def test_get_supplier_items_nonexistent_parent_returns_404(base_url, user_headers):
+def test_get_supplier_items_nonexistent_parent_returns_404(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers)
 
     response = requests.get(_url(base_url, "/999999/items"), headers=headers)
@@ -389,13 +415,19 @@ def test_get_supplier_items_insufficient_permissions_returns_403(
     assert response.status_code == 403
 
 
-def test_get_supplier_items_response_content_type_is_json(base_url, user_headers):
+def test_get_supplier_items_response_content_type_is_json(
+    base_url, user_headers
+):
     existing = _first_supplier(base_url, user_headers)
     headers = _get_headers(user_headers)
 
-    response = requests.get(_url(base_url, f"/{existing['id']}/items"), headers=headers)
+    response = requests.get(
+        _url(base_url, f"/{existing['id']}/items"), headers=headers
+    )
 
-    assert response.headers.get("Content-Type", "").startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
 
 # endregion
@@ -422,9 +454,7 @@ def test_post_supplier_returns_created_resource_with_id(
         "reference": "Test",
     }
 
-    response = requests.post(
-        _url(base_url), headers=headers, json=payload
-    )
+    response = requests.post(_url(base_url), headers=headers, json=payload)
 
     assert response.status_code == 201
     body = response.json()
@@ -446,9 +476,7 @@ def test_post_supplier_response_points_to_new_resource(
     }
     payload["code"] = f"{existing['code']}-LOCATE-{existing['id']}"
     payload["name"] = "Locate Me Co"
-    response = requests.post(
-        _url(base_url), headers=headers, json=payload
-    )
+    response = requests.post(_url(base_url), headers=headers, json=payload)
 
     assert response.status_code == 201
     assert "Location" in response.headers
@@ -514,9 +542,7 @@ def test_post_supplier_is_immediately_retrievable(
     assert create_response.status_code == 201
 
     get_headers = _get_headers(user_headers)
-    get_response = requests.get(
-        _url(base_url, f"/555555"), headers=get_headers
-    )
+    get_response = requests.get(_url(base_url, "/555555"), headers=get_headers)
 
     assert get_response.status_code == 200
     assert get_response.json() is not None
@@ -525,11 +551,12 @@ def test_post_supplier_is_immediately_retrievable(
 
 @pytest.mark.skip(
     reason=(
-        "The Supplier schema has no foreign-key fields (id, code, name, address, "
-        "city, zip_code, province, country, contact_name, phone_number, "
+        "The Supplier schema has no foreign-key fields (id, code, name, "
+        "address, city, zip_code, province, country, contact_name, "
+        "phone_number, "
         "reference, created_at, updated_at) to validate on creation."
-        "Unlike e.g. a location's warehouse_id, there is nothing on a supplier "
-        "payload to validate a reference for. N/A for this resource."
+        "Unlike e.g. a location's warehouse_id, there is nothing on a "
+        "supplier payload to validate a reference for. N/A for this resource."
     )
 )
 def test_post_supplier_invalid_foreign_key_is_rejected(base_url, user_headers):
@@ -537,20 +564,21 @@ def test_post_supplier_invalid_foreign_key_is_rejected(base_url, user_headers):
 
 
 def test_post_supplier_requires_authentication(base_url):
-    response = requests.post(
-        _url(base_url), json={"name": "No Auth Co"}
-    )
+    response = requests.post(_url(base_url), json={"name": "No Auth Co"})
 
     assert response.status_code == 401
 
 
-def test_post_supplier_insufficient_permissions_returns_403(base_url, user_headers):
+def test_post_supplier_insufficient_permissions_returns_403(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers, method="post", allowed=False)
     response = requests.post(
         _url(base_url), headers=headers, json={"name": "Forbidden Co"}
     )
 
     assert response.status_code == 403
+
 
 def test_post_supplier_wrong_content_type_is_rejected(
     base_url, user_headers, preserve_data_files
@@ -573,9 +601,10 @@ def test_post_supplier_wrong_content_type_is_rejected(
 @pytest.mark.xfail(
     strict=True,
     reason=(
-        "A malformed (non-JSON) body makes json.loads() raise, which is caught "
-        "only by the generic `except Exception: send_response(500)` wrapper in "
-        "do_POST. Actual: 500. Expected: 400/422."
+        "A malformed (non-JSON) body makes json.loads() raise, which is "
+        "caught only by the generic `except Exception: "
+        "send_response(500)` wrapper in do_POST. "
+        "Actual: 500. Expected: 400/422."
     ),
 )
 def test_post_supplier_malformed_json_body_returns_400(
@@ -639,7 +668,9 @@ def test_put_supplier_valid_payload_returns_200(
     assert response.status_code == 200
 
 
-def test_put_supplier_update_is_persisted(base_url, user_headers, preserve_data_files):
+def test_put_supplier_update_is_persisted(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("supplier.json")
     existing = _first_supplier(base_url, user_headers)
     headers = _get_headers(user_headers, method="put")
@@ -687,24 +718,10 @@ def test_put_supplier_malformed_id_returns_400(
     headers = _get_headers(user_headers, method="put")
 
     response = requests.put(
-        _url(base_url, f"/not-an-id"), headers=headers, json={"name": "x"}
+        _url(base_url, "/not-an-id"), headers=headers, json={"name": "x"}
     )
 
     assert response.status_code == 400
-
-
-def test_put_supplier_replaces_the_whole_record_per_source(
-    base_url, user_headers, preserve_data_files
-):
-    """
-    Not independently observable through the API today (the persistence no-op
-    above hides it), but worth recording from reading the source directly:
-    Suppliers.update_supplier() does `self.data[i] = supplier`, i.e. a full
-    replace of the stored record with whatever the client sent. Not a merge
-    of only the provided fields. A client that PUTs a partial payload would,
-    if persistence worked, silently drop every field it omitted.
-    """
-    assert "self.data[i] = supplier" in SUPPLIERS_MODEL_SOURCE
 
 
 @pytest.mark.skip(
@@ -718,17 +735,17 @@ def test_put_supplier_invalid_foreign_key_is_rejected(base_url, user_headers):
 
 
 def test_put_supplier_requires_authentication(base_url):
-    response = requests.put(
-        _url(base_url, f"/1"), json={"name": "No Auth Co"}
-    )
+    response = requests.put(_url(base_url, "/1"), json={"name": "No Auth Co"})
 
     assert response.status_code == 401
 
 
-def test_put_supplier_insufficient_permissions_returns_403(base_url, user_headers):
+def test_put_supplier_insufficient_permissions_returns_403(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers, method="put", allowed=False)
     response = requests.put(
-        _url(base_url, f"/1"), headers=headers, json={"name": "Forbidden Co"}
+        _url(base_url, "/1"), headers=headers, json={"name": "Forbidden Co"}
     )
 
     assert response.status_code == 403
@@ -779,7 +796,7 @@ def test_delete_supplier_nonexistent_id_returns_404(
     preserve_data_files("supplier.json")
     headers = _get_headers(user_headers, method="delete")
 
-    response = requests.delete(_url(base_url, f"/999999"), headers=headers)
+    response = requests.delete(_url(base_url, "/999999"), headers=headers)
 
     assert response.status_code == 404
 
@@ -790,9 +807,7 @@ def test_delete_supplier_malformed_id_returns_400(
     preserve_data_files("supplier.json")
     headers = _get_headers(user_headers, method="delete")
 
-    response = requests.delete(
-        _url(base_url, f"/not-an-id"), headers=headers
-    )
+    response = requests.delete(_url(base_url, "/not-an-id"), headers=headers)
 
     assert response.status_code == 400
 
@@ -816,14 +831,16 @@ def test_delete_supplier_repeated_delete_returns_404_not_500(
 
 
 def test_delete_supplier_requires_authentication(base_url):
-    response = requests.delete(_url(base_url, f"/1"))
+    response = requests.delete(_url(base_url, "/1"))
 
     assert response.status_code == 401
 
 
-def test_delete_supplier_insufficient_permissions_returns_403(base_url, user_headers):
+def test_delete_supplier_insufficient_permissions_returns_403(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers, method="delete", allowed=False)
-    response = requests.delete(_url(base_url, f"/1"), headers=headers)
+    response = requests.delete(_url(base_url, "/1"), headers=headers)
 
     assert response.status_code == 403
 

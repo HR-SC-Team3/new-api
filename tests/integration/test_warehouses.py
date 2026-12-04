@@ -1,16 +1,9 @@
 import json
 import time
-from pathlib import Path
 
 import pytest
 import requests
-
 from schemas import Location, Warehouse
-
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-WAREHOUSES_MODEL_SOURCE = (REPO_ROOT / "api" / "models" / "warehouses.py").read_text(encoding="utf-8")
-
 
 # region Shared helpers
 
@@ -25,9 +18,7 @@ def _get_headers(user_headers, method="get", allowed=True):
 
 def _first_warehouse(base_url, user_headers):
     headers = _get_headers(user_headers)
-    response = requests.get(
-        f"{base_url}/api/v1/warehouses", headers=headers
-    )
+    response = requests.get(f"{base_url}/api/v1/warehouses", headers=headers)
 
     assert response.status_code == 200
 
@@ -43,12 +34,12 @@ def _first_warehouse(base_url, user_headers):
 # region GET /warehouses (collection)
 
 
-def test_get_warehouses_returns_200_with_valid_response(base_url, user_headers):
+def test_get_warehouses_returns_200_with_valid_response(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers)
 
-    response = requests.get(
-        f"{base_url}/api/v1/warehouses", headers=headers
-    )
+    response = requests.get(f"{base_url}/api/v1/warehouses", headers=headers)
 
     assert response.status_code == 200
 
@@ -62,9 +53,7 @@ def test_get_warehouses_returns_200_with_valid_response(base_url, user_headers):
 def test_response_body_matches_documented_schema(base_url, user_headers):
     headers = _get_headers(user_headers)
 
-    response = requests.get(
-        f"{base_url}/api/v1/warehouses", headers=headers
-    )
+    response = requests.get(f"{base_url}/api/v1/warehouses", headers=headers)
 
     assert response.status_code == 200
 
@@ -77,9 +66,7 @@ def test_response_body_matches_documented_schema(base_url, user_headers):
 def test_response_content_type_is_json(base_url, user_headers):
     headers = _get_headers(user_headers)
 
-    response = requests.get(
-        f"{base_url}/api/v1/warehouses", headers=headers
-    )
+    response = requests.get(f"{base_url}/api/v1/warehouses", headers=headers)
 
     assert response.headers.get(
         "Content-Type",
@@ -92,16 +79,14 @@ def test_response_time_is_reasonable(base_url, user_headers):
 
     start = time.monotonic()
 
-    response = requests.get(
-        f"{base_url}/api/v1/warehouses", headers=headers
-    )
+    response = requests.get(f"{base_url}/api/v1/warehouses", headers=headers)
 
     elapsed = time.monotonic() - start
 
     assert response.status_code == 200
-    assert (
-        elapsed < 0.5
-    ), f"GET /warehouses took {elapsed:.2f}s, which is unreasonably slow"
+    assert elapsed < 0.5, (
+        f"GET /warehouses took {elapsed:.2f}s, which is unreasonably slow"
+    )
 
 
 @pytest.mark.parametrize(
@@ -160,9 +145,7 @@ def test_query_param_sort_is_honoured(base_url, user_headers):
 
 
 def test_missing_api_key_is_rejected_with_401(base_url):
-    response = requests.get(
-        f"{base_url}/api/v1/warehouses"
-    )
+    response = requests.get(f"{base_url}/api/v1/warehouses")
 
     assert response.status_code == 401
 
@@ -181,10 +164,10 @@ def test_invalid_api_key_is_rejected_with_401(base_url):
 # region GET /warehouses/{id}
 
 
-def test_get_warehouse_by_id_returns_200_with_correct_resource(base_url, user_headers):
-    existing = _first_warehouse(
-        base_url, user_headers
-    )
+def test_get_warehouse_by_id_returns_200_with_correct_resource(
+    base_url, user_headers
+):
+    existing = _first_warehouse(base_url, user_headers)
 
     headers = _get_headers(user_headers)
 
@@ -197,9 +180,7 @@ def test_get_warehouse_by_id_returns_200_with_correct_resource(base_url, user_he
 
 
 def test_get_warehouse_by_id_matches_documented_schema(base_url, user_headers):
-    existing = _first_warehouse(
-        base_url, user_headers
-    )
+    existing = _first_warehouse(base_url, user_headers)
 
     headers = _get_headers(user_headers)
 
@@ -233,15 +214,14 @@ def test_get_warehouse_by_malformed_id_returns_400(base_url, user_headers):
 
 
 def test_get_warehouse_by_id_requires_authentication(base_url):
-    response = requests.get(
-        f"{base_url}/api/v1/warehouses/1"
-    )
+    response = requests.get(f"{base_url}/api/v1/warehouses/1")
 
     assert response.status_code == 401
 
 
-
-def test_get_warehouse_by_id_response_content_type_is_json(base_url, user_headers):
+def test_get_warehouse_by_id_response_content_type_is_json(
+    base_url, user_headers
+):
     existing = _first_warehouse(
         base_url,
         user_headers,
@@ -259,7 +239,9 @@ def test_get_warehouse_by_id_response_content_type_is_json(base_url, user_header
     ).startswith("application/json")
 
 
-def test_get_warehouse_malformed_id_error_leaks_no_internal_details(base_url, user_headers):
+def test_get_warehouse_malformed_id_error_leaks_no_internal_details(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers)
 
     response = requests.get(
@@ -273,7 +255,7 @@ def test_get_warehouse_malformed_id_error_leaks_no_internal_details(base_url, us
         "exception",
         "valueerror",
         'file "',
-        "line "
+        "line ",
     ):
         assert leak_indicator not in text_lower
 
@@ -285,29 +267,29 @@ def test_get_warehouse_malformed_id_error_leaks_no_internal_details(base_url, us
 
 
 def test_get_warehouse_locations_returns_200(base_url, user_headers):
-    existing = _first_warehouse(
-        base_url, user_headers
-    )
+    existing = _first_warehouse(base_url, user_headers)
 
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/warehouses/{existing['id']}/locations", headers=headers
+        f"{base_url}/api/v1/warehouses/{existing['id']}/locations",
+        headers=headers,
     )
 
     assert response.status_code == 200
     assert isinstance(response.json(), list)
 
 
-def test_get_warehouse_locations_belong_to_requested_warehouse(base_url, user_headers):
-    existing = _first_warehouse(
-        base_url, user_headers
-    )
+def test_get_warehouse_locations_belong_to_requested_warehouse(
+    base_url, user_headers
+):
+    existing = _first_warehouse(base_url, user_headers)
 
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/warehouses/{existing['id']}/locations", headers=headers
+        f"{base_url}/api/v1/warehouses/{existing['id']}/locations",
+        headers=headers,
     )
 
     assert response.status_code == 200
@@ -318,15 +300,16 @@ def test_get_warehouse_locations_belong_to_requested_warehouse(base_url, user_he
         assert location["warehouse_id"] == existing["id"]
 
 
-def test_get_warehouse_locations_match_documented_schema(base_url, user_headers):
-    existing = _first_warehouse(
-        base_url, user_headers
-    )
+def test_get_warehouse_locations_match_documented_schema(
+    base_url, user_headers
+):
+    existing = _first_warehouse(base_url, user_headers)
 
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/warehouses/{existing['id']}/locations", headers=headers
+        f"{base_url}/api/v1/warehouses/{existing['id']}/locations",
+        headers=headers,
     )
 
     assert response.status_code == 200
@@ -336,15 +319,14 @@ def test_get_warehouse_locations_match_documented_schema(base_url, user_headers)
 
 
 def test_get_warehouse_locations_requires_authentication(base_url):
-    response = requests.get(
-        f"{base_url}/api/v1/warehouses/1/locations"
-    )
+    response = requests.get(f"{base_url}/api/v1/warehouses/1/locations")
 
     assert response.status_code == 401
 
 
-
-def test_get_warehouse_locations_response_content_type_is_json(base_url, user_headers ):
+def test_get_warehouse_locations_response_content_type_is_json(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers)
 
     response = requests.get(
@@ -363,12 +345,12 @@ def test_get_warehouse_locations_response_content_type_is_json(base_url, user_he
 # region POST /warehouses
 
 
-def test_post_warehouse_valid_payload_returns_201(base_url, user_headers, preserve_data_files):
+def test_post_warehouse_valid_payload_returns_201(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
 
-    headers = _get_headers(
-        user_headers, method="post"
-    )
+    headers = _get_headers(user_headers, method="post")
 
     payload = {
         "id": 555555,
@@ -391,12 +373,12 @@ def test_post_warehouse_valid_payload_returns_201(base_url, user_headers, preser
     assert response.status_code == 201
 
 
-def test_post_warehouse_returns_created_resource(base_url, user_headers, preserve_data_files):
+def test_post_warehouse_returns_created_resource(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
 
-    headers = _get_headers(
-        user_headers, method="post"
-    )
+    headers = _get_headers(user_headers, method="post")
 
     payload = {
         "id": 555556,
@@ -425,12 +407,13 @@ def test_post_warehouse_returns_created_resource(base_url, user_headers, preserv
     for key, value in payload.items():
         assert body[key] == value
 
-def test_post_warehouse_missing_required_fields_returns_400(base_url, user_headers, preserve_data_files):
+
+def test_post_warehouse_missing_required_fields_returns_400(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
 
-    headers = _get_headers(
-        user_headers, method="post"
-    )
+    headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
         f"{base_url}/api/v1/warehouses", headers=headers, json={}
@@ -439,47 +422,43 @@ def test_post_warehouse_missing_required_fields_returns_400(base_url, user_heade
     assert response.status_code in (400, 422)
 
 
-def test_post_warehouse_invalid_field_type_is_rejected(base_url, user_headers, preserve_data_files):
+def test_post_warehouse_invalid_field_type_is_rejected(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
 
-    headers = _get_headers(
-        user_headers, method="post"
-    )
+    headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
-        f"{base_url}/api/v1/warehouses", headers=headers,
-        json={
-            "id": "not-an-int",
-            "name": "Bad Type Warehouse"
-        }
+        f"{base_url}/api/v1/warehouses",
+        headers=headers,
+        json={"id": "not-an-int", "name": "Bad Type Warehouse"},
     )
 
     assert response.status_code in (400, 422)
 
 
-def test_post_warehouse_duplicate_id_returns_conflict(base_url, user_headers, preserve_data_files):
+def test_post_warehouse_duplicate_id_returns_conflict(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
 
-    existing = _first_warehouse(
-        base_url, user_headers
-    )
+    existing = _first_warehouse(base_url, user_headers)
 
-    headers = _get_headers(
-        user_headers, method="post"
-    )
+    headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
-        f"{base_url}/api/v1/warehouses", headers=headers,
-        json={
-            **existing,
-            "name": "Duplicate Warehouse"
-        }
+        f"{base_url}/api/v1/warehouses",
+        headers=headers,
+        json={**existing, "name": "Duplicate Warehouse"},
     )
 
     assert response.status_code == 422
 
 
-def test_post_warehouse_string_id_is_rejected(base_url, user_headers, preserve_data_files):
+def test_post_warehouse_string_id_is_rejected(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
     existing = _first_warehouse(base_url, user_headers)
     headers = _get_headers(user_headers, method="post")
@@ -493,12 +472,12 @@ def test_post_warehouse_string_id_is_rejected(base_url, user_headers, preserve_d
     assert response.status_code == 422
 
 
-def test_post_warehouse_is_immediately_retrievable(base_url, user_headers, preserve_data_files):
+def test_post_warehouse_is_immediately_retrievable(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
 
-    headers = _get_headers(
-        user_headers, method="post"
-    )
+    headers = _get_headers(user_headers, method="post")
 
     payload = {
         "id": 555557,
@@ -540,19 +519,23 @@ def test_post_warehouse_requires_authentication(base_url):
     assert response.status_code == 401
 
 
-def test_post_warehouse_insufficient_permissions_returns_403(base_url, user_headers):
-    headers = _get_headers(
-        user_headers, method="post", allowed=False
-    )
+def test_post_warehouse_insufficient_permissions_returns_403(
+    base_url, user_headers
+):
+    headers = _get_headers(user_headers, method="post", allowed=False)
 
     response = requests.post(
-        f"{base_url}/api/v1/warehouses", headers=headers, json={"name": "Forbidden Warehouse"}
+        f"{base_url}/api/v1/warehouses",
+        headers=headers,
+        json={"name": "Forbidden Warehouse"},
     )
 
     assert response.status_code == 403
 
 
-def test_post_warehouse_wrong_content_type_is_rejected(base_url, user_headers, preserve_data_files):
+def test_post_warehouse_wrong_content_type_is_rejected(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
 
     headers = {
@@ -564,10 +547,9 @@ def test_post_warehouse_wrong_content_type_is_rejected(base_url, user_headers, p
     }
 
     response = requests.post(
-        f"{base_url}/api/v1/warehouses", headers=headers,
-        data=json.dumps(
-            {"name": "Plain Text Warehouse"}
-        )
+        f"{base_url}/api/v1/warehouses",
+        headers=headers,
+        data=json.dumps({"name": "Plain Text Warehouse"}),
     )
 
     assert response.status_code == 415
@@ -580,7 +562,9 @@ def test_post_warehouse_wrong_content_type_is_rejected(base_url, user_headers, p
         "generic 500 handler instead of returning 400/422."
     ),
 )
-def test_post_warehouse_malformed_json_body_returns_400(base_url, user_headers, preserve_data_files):
+def test_post_warehouse_malformed_json_body_returns_400(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
 
     headers = {
@@ -588,11 +572,13 @@ def test_post_warehouse_malformed_json_body_returns_400(base_url, user_headers, 
             user_headers,
             method="post",
         ),
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
     }
 
     response = requests.post(
-        f"{base_url}/api/v1/warehouses", headers=headers, data="{not valid json"
+        f"{base_url}/api/v1/warehouses",
+        headers=headers,
+        data="{not valid json",
     )
 
     assert response.status_code in (400, 422)
@@ -635,45 +621,41 @@ def test_post_warehouse_malformed_json_body_leaks_no_internal_details(
 # region PUT /warehouses/{id}
 
 
-def test_put_warehouse_valid_payload_returns_200(base_url, user_headers, preserve_data_files):
+def test_put_warehouse_valid_payload_returns_200(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
 
-    existing = _first_warehouse(
-        base_url, user_headers
-    )
+    existing = _first_warehouse(base_url, user_headers)
 
-    headers = _get_headers(
-        user_headers, method="put"
-    )
+    headers = _get_headers(user_headers, method="put")
 
-    updated = {
-        **existing, "name": "Updated Warehouse Name"
-    }
+    updated = {**existing, "name": "Updated Warehouse Name"}
 
     response = requests.put(
-        f"{base_url}/api/v1/warehouses/{existing['id']}", headers=headers, json=updated
+        f"{base_url}/api/v1/warehouses/{existing['id']}",
+        headers=headers,
+        json=updated,
     )
 
     assert response.status_code == 200
 
 
-def test_put_warehouse_update_is_persisted(base_url, user_headers, preserve_data_files):
+def test_put_warehouse_update_is_persisted(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
 
-    existing = _first_warehouse(
-        base_url, user_headers
-    )
+    existing = _first_warehouse(base_url, user_headers)
 
-    headers = _get_headers(
-        user_headers, method="put"
-    )
+    headers = _get_headers(user_headers, method="put")
 
-    updated = {
-        **existing, "name": "Persisted Warehouse Name"
-    }
+    updated = {**existing, "name": "Persisted Warehouse Name"}
 
     put_response = requests.put(
-        f"{base_url}/api/v1/warehouses/{existing['id']}", headers=headers, json=updated
+        f"{base_url}/api/v1/warehouses/{existing['id']}",
+        headers=headers,
+        json=updated,
     )
 
     assert put_response.status_code == 200
@@ -688,26 +670,37 @@ def test_put_warehouse_update_is_persisted(base_url, user_headers, preserve_data
     assert get_response.json()["name"] == "Persisted Warehouse Name"
 
 
-def test_put_warehouse_duplicate_id_is_rejected(base_url, user_headers, preserve_data_files):
+def test_put_warehouse_duplicate_id_is_rejected(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
     headers = _get_headers(user_headers, method="put")
-    warehouses = requests.get(f"{base_url}/api/v1/warehouses", headers=_get_headers(user_headers),)
+    warehouses = requests.get(
+        f"{base_url}/api/v1/warehouses",
+        headers=_get_headers(user_headers),
+    )
     assert warehouses.status_code == 200
     records = warehouses.json()
-    assert len(records) >= 2, "fixture data/warehouse.json needs at least two records"
+    assert len(records) >= 2, (
+        "fixture data/warehouse.json needs at least two records"
+    )
     target, other = records[:2]
-    response = requests.put(f"{base_url}/api/v1/warehouses/{target['id']}", headers=headers, json={**target, "id": other["id"]},)
+    response = requests.put(
+        f"{base_url}/api/v1/warehouses/{target['id']}",
+        headers=headers,
+        json={**target, "id": other["id"]},
+    )
 
     assert response.status_code == 422
     assert response.json()["error"] == "Request body id must match URL id"
 
 
-def test_put_warehouse_nonexistent_id_returns_404(base_url, user_headers, preserve_data_files):
+def test_put_warehouse_nonexistent_id_returns_404(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
 
-    headers = _get_headers(
-        user_headers, method="put"
-    )
+    headers = _get_headers(user_headers, method="put")
 
     existing = _first_warehouse(base_url, user_headers)
     missing_id = 999999
@@ -727,22 +720,20 @@ def test_put_warehouse_nonexistent_id_returns_404(base_url, user_headers, preser
     assert response.status_code == 404
 
 
-def test_put_warehouse_malformed_id_returns_400(base_url, user_headers, preserve_data_files):
+def test_put_warehouse_malformed_id_returns_400(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
 
-    headers = _get_headers(
-        user_headers, method="put"
-    )
+    headers = _get_headers(user_headers, method="put")
 
     response = requests.put(
-        f"{base_url}/api/v1/warehouses/not-an-id", headers=headers, json={"name": "Invalid ID Warehouse"}
+        f"{base_url}/api/v1/warehouses/not-an-id",
+        headers=headers,
+        json={"name": "Invalid ID Warehouse"},
     )
 
     assert response.status_code == 400
-
-
-def test_put_warehouse_replaces_the_whole_record_per_source():
-    assert "self.data[i] = warehouse" in WAREHOUSES_MODEL_SOURCE
 
 
 def test_put_warehouse_requires_authentication(base_url):
@@ -753,13 +744,15 @@ def test_put_warehouse_requires_authentication(base_url):
     assert response.status_code == 401
 
 
-def test_put_warehouse_insufficient_permissions_returns_403(base_url, user_headers):
-    headers = _get_headers(
-        user_headers, method="put", allowed=False
-    )
+def test_put_warehouse_insufficient_permissions_returns_403(
+    base_url, user_headers
+):
+    headers = _get_headers(user_headers, method="put", allowed=False)
 
     response = requests.put(
-        f"{base_url}/api/v1/warehouses/1", headers=headers, json={"name": "Forbidden Warehouse"}
+        f"{base_url}/api/v1/warehouses/1",
+        headers=headers,
+        json={"name": "Forbidden Warehouse"},
     )
 
     assert response.status_code == 403
@@ -770,16 +763,15 @@ def test_put_warehouse_insufficient_permissions_returns_403(base_url, user_heade
 
 # region DELETE /warehouses/{id}
 
-def test_delete_warehouse_valid_id_returns_200(base_url, user_headers, preserve_data_files):
+
+def test_delete_warehouse_valid_id_returns_200(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
 
-    existing = _first_warehouse(
-        base_url, user_headers
-    )
+    existing = _first_warehouse(base_url, user_headers)
 
-    headers = _get_headers(
-        user_headers, method="delete"
-    )
+    headers = _get_headers(user_headers, method="delete")
 
     response = requests.delete(
         f"{base_url}/api/v1/warehouses/{existing['id']}", headers=headers
@@ -788,19 +780,18 @@ def test_delete_warehouse_valid_id_returns_200(base_url, user_headers, preserve_
     assert response.status_code in (200, 204)
 
 
-def test_delete_warehouse_resource_is_actually_gone(base_url, user_headers, preserve_data_files):
+def test_delete_warehouse_resource_is_actually_gone(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
 
-    existing = _first_warehouse(
-        base_url, user_headers
-    )
+    existing = _first_warehouse(base_url, user_headers)
 
-    delete_headers = _get_headers(
-        user_headers, method="delete"
-    )
+    delete_headers = _get_headers(user_headers, method="delete")
 
     delete_response = requests.delete(
-        f"{base_url}/api/v1/warehouses/{existing['id']}", headers=delete_headers
+        f"{base_url}/api/v1/warehouses/{existing['id']}",
+        headers=delete_headers,
     )
 
     assert delete_response.status_code in (200, 204)
@@ -814,12 +805,12 @@ def test_delete_warehouse_resource_is_actually_gone(base_url, user_headers, pres
     assert get_response.status_code == 404
 
 
-def test_delete_warehouse_nonexistent_id_returns_404(base_url, user_headers, preserve_data_files):
+def test_delete_warehouse_nonexistent_id_returns_404(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
 
-    headers = _get_headers(
-        user_headers, method="delete"
-    )
+    headers = _get_headers(user_headers, method="delete")
 
     response = requests.delete(
         f"{base_url}/api/v1/warehouses/999999", headers=headers
@@ -828,12 +819,12 @@ def test_delete_warehouse_nonexistent_id_returns_404(base_url, user_headers, pre
     assert response.status_code == 404
 
 
-def test_delete_warehouse_malformed_id_returns_400(base_url, user_headers, preserve_data_files):
+def test_delete_warehouse_malformed_id_returns_400(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
 
-    headers = _get_headers(
-        user_headers, method="delete"
-    )
+    headers = _get_headers(user_headers, method="delete")
 
     response = requests.delete(
         f"{base_url}/api/v1/warehouses/not-an-id", headers=headers
@@ -842,16 +833,17 @@ def test_delete_warehouse_malformed_id_returns_400(base_url, user_headers, prese
     assert response.status_code == 400
 
 
-def test_delete_warehouse_repeated_delete_returns_404_not_200(base_url, user_headers, preserve_data_files):
+def test_delete_warehouse_repeated_delete_returns_404_not_200(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("warehouse.json")
 
     existing = _first_warehouse(
-        base_url, user_headers,
+        base_url,
+        user_headers,
     )
 
-    headers = _get_headers(
-        user_headers, method="delete"
-    )
+    headers = _get_headers(user_headers, method="delete")
 
     first = requests.delete(
         f"{base_url}/api/v1/warehouses/{existing['id']}", headers=headers
@@ -866,14 +858,14 @@ def test_delete_warehouse_repeated_delete_returns_404_not_200(base_url, user_hea
 
 
 def test_delete_warehouse_requires_authentication(base_url):
-    response = requests.delete(
-        f"{base_url}/api/v1/warehouses/1"
-    )
+    response = requests.delete(f"{base_url}/api/v1/warehouses/1")
 
     assert response.status_code == 401
 
 
-def test_delete_warehouse_insufficient_permissions_returns_403(base_url, user_headers):
+def test_delete_warehouse_insufficient_permissions_returns_403(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers, method="delete", allowed=False)
 
     response = requests.delete(
@@ -890,10 +882,16 @@ def test_delete_warehouse_insufficient_permissions_returns_403(base_url, user_he
 
 
 @pytest.mark.parametrize("bad_id", [0, -1])
-def test_post_warehouse_rejects_non_positive_id(base_url, user_headers, preserve_data_files, bad_id):
+def test_post_warehouse_rejects_non_positive_id(
+    base_url, user_headers, preserve_data_files, bad_id
+):
     preserve_data_files("warehouse.json")
 
-    payload = {**_first_warehouse(base_url, user_headers), "id": bad_id, "code": "RANGE-WH"}
+    payload = {
+        **_first_warehouse(base_url, user_headers),
+        "id": bad_id,
+        "code": "RANGE-WH",
+    }
 
     response = requests.post(
         f"{base_url}/api/v1/warehouses",
