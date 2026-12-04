@@ -88,7 +88,7 @@ def update_item_group(id: str, data: ItemGroupInput):
             raise HTTPException(
                 status_code=400,
                 detail="The item group ID in the body must match the URL",
-            ) from None
+            )
 
         for field, value in data.model_dump(exclude={"id"}).items():
             setattr(item_group, field, value)
