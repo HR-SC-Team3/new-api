@@ -228,6 +228,7 @@ def user_headers():
 V1_PENDING_FILES = {
     "test_clients.py",
     "test_inventory.py",
+    "test_item_groups.py",
     "test_item_lines.py",
     "test_item_types.py",
     "test_locations.py",
