@@ -50,6 +50,9 @@ extend-exclude = ["migrations"]
 # B: bugbear, UP: pyupgrade.
 select = ["E", "W", "F", "I", "N", "B", "UP"]
 
+[tool.ruff.lint.isort]
+combine-as-imports = true
+
 [tool.ruff.format]
 docstring-code-format = true
 
