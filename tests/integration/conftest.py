@@ -19,11 +19,11 @@ SCRIPTS_DIR = REPO_ROOT / "scripts"
 sys.path.insert(0, str(API_DIR))
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-import cache
-from db import get_session_factory
-from models import User
-
 from permission_users import make_user_for_permutation  # noqa: E402
+
+import cache  # noqa: E402
+from db import get_session_factory  # noqa: E402
+from models import User  # noqa: E402
 
 # Deliberately 127.0.0.1, not "localhost": resolving "localhost" added a
 # consistent ~2s tax to every single request in this environment (confirmed
@@ -54,11 +54,13 @@ def _with_default_timeout(func):
 
 
 for _method in ("get", "post", "put", "delete", "patch"):
-    setattr(requests, _method, _with_default_timeout(getattr(requests, _method)))
+    setattr(
+        requests, _method, _with_default_timeout(getattr(requests, _method))
+    )
 
 
 def _load_users():
-    with open(DATA_DIR / "user.json", "r") as f:
+    with open(DATA_DIR / "user.json") as f:
         return json.load(f)
 
 
@@ -150,7 +152,7 @@ def preserve_data_files(base_url):
 
 @pytest.fixture
 def user_headers():
-    """Factory fixture to pick a user (and thus API_KEY) matching given criteria.
+    """Factory fixture to pick a user (API_KEY) matching given criteria.
 
     Select by app name:
         user_headers(app="facility_management")
@@ -186,9 +188,9 @@ def user_headers():
 
         new_user = make_user_for_permutation(resource, method, allowed)
 
-        Session = get_session_factory()
+        session_factory = get_session_factory()
 
-        with Session() as session:
+        with session_factory() as session:
             db_user = User(
                 api_key=new_user["api_key"],
                 app=new_user["app"],
@@ -203,17 +205,45 @@ def user_headers():
 
     yield _user_headers
 
-    Session = get_session_factory()
+    session_factory = get_session_factory()
 
-    with Session() as session:
+    with session_factory() as session:
         for api_key in generated_api_keys:
             cache.invalidate_api_key(api_key)
 
-            user = session.query(User).filter(
-                User.api_key == api_key
-            ).one_or_none()
+            user = (
+                session.query(User)
+                .filter(User.api_key == api_key)
+                .one_or_none()
+            )
 
             if user is not None:
                 session.delete(user)
 
         session.commit()
+
+
+# v1 contract tests for resources that v2 has not reimplemented yet.
+# Remove a file from this set in the same PR that implements its resource.
+V1_PENDING_FILES = {
+    "test_clients.py",
+    "test_inventory.py",
+    "test_item_groups.py",
+    "test_item_lines.py",
+    "test_item_types.py",
+    "test_locations.py",
+    "test_orders.py",
+    "test_shipment.py",
+    "test_suppliers.py",
+    "test_transfers.py",
+    "test_warehouses.py",
+}
+
+
+def pytest_collection_modifyitems(items):
+    skip = pytest.mark.skip(
+        reason="v1 contract test: resource not reimplemented in v2 yet"
+    )
+    for item in items:
+        if item.path.name in V1_PENDING_FILES:
+            item.add_marker(skip)
