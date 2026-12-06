@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, NonNegativeFloat, NonNegativeInt, PositiveInt, ConfigDict, Field
+from pydantic import (BaseModel, ConfigDict, Field, NonNegativeFloat, NonNegativeInt, PositiveInt)
 
 
 MAX_INT32 = 2_147_483_647
@@ -9,10 +9,13 @@ PositiveInt32 = Annotated[int, Field(gt=0, le=MAX_INT32)]
 Int32 = Annotated[int, Field(ge=-MAX_INT32 - 1, le=MAX_INT32)]
 # item.unit_weight is NUMERIC(8, 3).
 UnitWeight = Annotated[float, Field(ge=0, le=99999.999)]
+OrderUnitPrice = Annotated[float, Field(ge=0, le=99_999_999.99)]
 
 
 class ItemAmount(BaseModel):
     """A `{item_id, amount}` line, embedded in orders and transfers."""
+
+    model_config = ConfigDict(from_attributes=True)
 
     item_id: PositiveInt
     amount: PositiveInt
@@ -80,20 +83,53 @@ class Inventory(BaseModel):
 
 
 class Order(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     created_at: datetime | None = None
     updated_at: datetime | None = None
     id: PositiveInt
     client_id: PositiveInt
-    order_date: datetime
-    request_date: datetime
-    reference: str
-    customer_po_number: str
-    order_status: str
-    shipping_notes: str | None
-    warehouse_id: PositiveInt
-    ship_to_client_id: PositiveInt
-    bill_to_client_id: PositiveInt
-    items: list[ItemAmount]
+    order_date: datetime | None = None
+    request_date: datetime | None = None
+    reference: str | None = None
+    customer_po_number: str | None = None
+    order_status: str | None = None
+    shipping_notes: str | None = None
+    warehouse_id: PositiveInt | None = None
+    ship_to_client_id: PositiveInt | None = None
+    bill_to_client_id: PositiveInt | None = None
+    items: list[ItemAmount] = Field(default_factory=list)
+
+
+class OrderLineItem(BaseModel):
+    item_id: PositiveInt32
+    amount: PositiveInt32
+
+
+class OrderLineItemInput(BaseModel):
+    item_id: PositiveInt32
+    amount: PositiveInt32
+    unit_price: OrderUnitPrice | None = None
+
+
+class OrderCreate(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    client_id: PositiveInt32
+    order_date: datetime | None = None
+    request_date: datetime | None = None
+    reference: str | None = None
+    customer_po_number: str | None = None
+    order_status: str | None = None
+    shipping_notes: str | None = None
+    warehouse_id: PositiveInt32 | None = None
+    ship_to_client_id: PositiveInt32 | None = None
+    bill_to_client_id: PositiveInt32 | None = None
+    items: list[OrderLineItemInput] | None = None
+
+
+class OrderInput(OrderCreate):
+    id: PositiveInt32
 
 
 class Transfer(BaseModel):
@@ -119,7 +155,7 @@ class Shipment(BaseModel):
     shipping_method: str
     payment_type: str
     items: list[ItemAmount] | None = None
-    
+
 class Client(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -133,14 +169,14 @@ class Client(BaseModel):
     contact_name: str
     contact_phone: str
     contact_email: str
-    
+
 class ItemType(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
     id: PositiveInt
     name: str
     description: str
-    
+
 class Item(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: PositiveInt
@@ -162,8 +198,9 @@ class Item(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
-class ItemInput(BaseModel):
-    id: PositiveInt32
+class ItemCreate(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     code: str
     description: str | None = None
     barcode: str | None = None
@@ -179,6 +216,10 @@ class ItemInput(BaseModel):
     order_multiple: PositiveInt32 | None = None
     supplier_id: PositiveInt32 | None = None
     supplier_sku: str | None = None
+
+
+class ItemInput(ItemCreate):
+    id: PositiveInt32
 
 
 class InventoryTotals(BaseModel):

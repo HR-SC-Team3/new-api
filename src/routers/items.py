@@ -15,6 +15,7 @@ from db import get_session_factory
 
 from schema_validations import (
     Item as ItemSchema,
+    ItemCreate,
     ItemInput,
     Inventory as InventorySchema,
     InventoryTotals,
@@ -107,15 +108,8 @@ def get_item(id: str):
 
 
 @router.post("", response_model=ItemSchema, status_code=status.HTTP_201_CREATED)
-def create_item(data: ItemInput, response: Response):
+def create_item(data: ItemCreate, response: Response):
     with get_session_factory()() as session:
-
-        # Check whether the item ID already exists.
-        if session.get(ItemModel, data.id) is not None:
-            raise HTTPException(
-                status_code=409,
-                detail="Item already exists",
-            )
 
         check_foreign_keys(session, data)
 
