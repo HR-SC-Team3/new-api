@@ -60,6 +60,27 @@ def test_json_body_passes(client, content_type):
     assert response.json() == {"a": 1}
 
 
+@pytest.mark.parametrize(
+    "body", [b"{not valid json", bytes([0xFF, 0xFE]), b"{"]
+)
+@pytest.mark.parametrize("method", ["post", "put"])
+def test_broken_json_returns_422_without_parser_details(client, method, body):
+    response = getattr(client, method)(
+        "/echo", content=body, headers={"Content-Type": "application/json"}
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"] == "JSON decode error"
+    assert response.json()["detail"][0]["loc"] == ["body"]
+    assert "line" not in response.text.lower()
+
+
+def test_valid_json_body_still_reaches_the_route(client):
+    response = client.post("/echo", json={"nested": {"list": [1, 2, 3]}})
+
+    assert response.json() == {"nested": {"list": [1, 2, 3]}}
+
+
 def test_put_without_body_passes(client):
     assert client.put("/commit").status_code == 200
 
