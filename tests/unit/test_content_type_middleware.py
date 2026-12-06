@@ -85,6 +85,34 @@ def test_put_without_body_passes(client):
     assert client.put("/commit").status_code == 200
 
 
+def test_empty_chunked_put_without_content_type_passes(client):
+    # An iterator makes httpx send "Transfer-Encoding: chunked".
+    response = client.put("/commit", content=iter([]))
+
+    assert response.status_code == 200
+
+
+def test_nonempty_chunked_non_json_body_returns_415(client):
+    response = client.post(
+        "/echo",
+        content=iter([b"ab", b"cd"]),
+        headers={"Content-Type": "text/plain"},
+    )
+
+    assert response.status_code == 415
+
+
+def test_chunked_json_body_still_reaches_the_route(client):
+    response = client.post(
+        "/echo",
+        content=iter([b'{"a"', b": 1}"]),
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"a": 1}
+
+
 def test_get_is_not_checked(client):
     response = client.get("/read", headers={"Content-Type": "text/plain"})
 

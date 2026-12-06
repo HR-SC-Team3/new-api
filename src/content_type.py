@@ -4,11 +4,16 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 
-def _has_body(request: Request) -> bool:
-    return (
-        request.headers.get("content-length", "0") != "0"
-        or "transfer-encoding" in request.headers
-    )
+async def _has_body(request: Request) -> bool:
+    if request.headers.get("content-length", "0") != "0":
+        return True
+
+    # A chunked request can still be empty, so look at the body. Starlette
+    # keeps the bytes it read, and the route gets them again.
+    if "transfer-encoding" in request.headers:
+        return bool(await request.body())
+
+    return False
 
 
 async def content_type_middleware(request: Request, call_next):
@@ -17,7 +22,7 @@ async def content_type_middleware(request: Request, call_next):
     A request without a body has nothing to check. For example,
     PUT /transfers/{id}/commit sends no body.
     """
-    if request.method in ("POST", "PUT") and _has_body(request):
+    if request.method in ("POST", "PUT") and await _has_body(request):
         content_type = request.headers.get("content-type", "")
         content_type = content_type.split(";")[0].strip().lower()
 
