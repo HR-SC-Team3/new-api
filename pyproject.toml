@@ -24,7 +24,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
-py-modules = ["main", "auth", "cache", "db", "models", "models", "schema_validations"]
+py-modules = ["main", "auth", "cache", "content_type", "db", "models", "models", "schema_validations"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -49,6 +49,9 @@ extend-exclude = ["migrations"]
 # E/W: pycodestyle (PEP 8), N: pep8-naming, F: pyflakes, I: isort,
 # B: bugbear, UP: pyupgrade.
 select = ["E", "W", "F", "I", "N", "B", "UP"]
+
+[tool.ruff.lint.isort]
+combine-as-imports = true
 
 [tool.ruff.format]
 docstring-code-format = true

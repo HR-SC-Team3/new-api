@@ -2,9 +2,9 @@ import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from sqlalchemy.exc import IntegrityError
 
-from routers import item_groups
-from routers.items import parse_id as parse_item_id
+from routers import common, item_groups
 from schema_validations import (
     ItemCreate,
     ItemGroupCreate,
@@ -15,21 +15,20 @@ from schema_validations import (
 MAX_INT32 = 2_147_483_647
 
 
-@pytest.mark.parametrize("parse_id", [item_groups.parse_id, parse_item_id])
 @pytest.mark.parametrize("value", ["1", "42", str(MAX_INT32)])
-def test_parse_id_accepts_valid_ids(parse_id, value):
-    assert parse_id(value) == int(value)
+def test_parse_id_accepts_valid_ids(value):
+    assert common.parse_id(value, "item") == int(value)
 
 
-@pytest.mark.parametrize("parse_id", [item_groups.parse_id, parse_item_id])
 @pytest.mark.parametrize(
     "value", ["0", "-1", str(MAX_INT32 + 1), "abc", "", "1.5"]
 )
-def test_parse_id_rejects_bad_ids_with_400(parse_id, value):
+def test_parse_id_rejects_bad_ids_with_400(value):
     with pytest.raises(HTTPException) as error:
-        parse_id(value)
+        common.parse_id(value, "item group")
 
     assert error.value.status_code == 400
+    assert error.value.detail == "Invalid item group ID"
 
 
 class FakeSession:
@@ -62,14 +61,29 @@ class FakeSession:
 def test_get_or_404_returns_the_row():
     row = object()
 
-    assert item_groups.get_or_404(FakeSession(row), 1) is row
+    assert common.get_or_404(FakeSession(row), object, 1, "item") is row
 
 
 def test_get_or_404_raises_404_for_unknown_id():
     with pytest.raises(HTTPException) as error:
-        item_groups.get_or_404(FakeSession(None), 1)
+        common.get_or_404(FakeSession(None), object, 1, "item group")
 
     assert error.value.status_code == 404
+    assert error.value.detail == "Item group not found"
+
+
+def test_conflict_on_integrity_error_rolls_back_and_returns_409():
+    session = FakeSession()
+    session.rolled_back = False
+    session.rollback = lambda: setattr(session, "rolled_back", True)
+
+    with pytest.raises(HTTPException) as error:
+        with common.conflict_on_integrity_error(session, "boom"):
+            raise IntegrityError("stmt", {}, Exception())
+
+    assert error.value.status_code == 409
+    assert error.value.detail == "boom"
+    assert session.rolled_back
 
 
 def test_item_group_create_ignores_any_id():
@@ -126,17 +140,6 @@ def test_post_stores_a_row_without_the_client_id(client):
     assert response.headers["Location"] == "/api/v1/item_groups/42"
     assert len(client.session.added) == 1
     assert client.session.added[0].name == "Fresh"
-
-
-def test_post_with_wrong_content_type_returns_415(client):
-    response = client.post(
-        "/api/v1/item_groups",
-        content='{"name": "x"}',
-        headers={"Content-Type": "text/plain"},
-    )
-
-    assert response.status_code == 415
-    assert client.session.added == []
 
 
 def test_put_with_different_body_id_returns_400(client):

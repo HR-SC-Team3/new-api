@@ -1,76 +1,37 @@
 from fastapi import (
     APIRouter,
-    Depends,
     HTTPException,
-    Request,
     Response,
     status,
 )
 from sqlalchemy import func
-from sqlalchemy.exc import IntegrityError
 
 from db import get_session_factory
 from models import (
     Inventory as InventoryModel,
-)
-from models import (
     Item as ItemModel,
-)
-from models import (
     ItemGroup,
     ItemLine,
     ItemType,
     Supplier,
 )
-from schema_validations import (
-    Inventory as InventorySchema,
+from routers.common import (
+    conflict_on_integrity_error,
+    get_or_404,
+    parse_id,
 )
 from schema_validations import (
+    Inventory as InventorySchema,
     InventoryTotals,
+    Item as ItemSchema,
     ItemCreate,
     ItemInput,
 )
-from schema_validations import (
-    Item as ItemSchema,
-)
-
-MAX_ITEM_ID = 2_147_483_647
-MIN_ITEM_ID = 1
-
-
-def require_json_content_type(request: Request) -> None:
-    if request.method not in ("POST", "PUT"):
-        return
-
-    content_type = request.headers.get("content-type", "")
-    content_type = content_type.split(";")[0].strip().lower()
-
-    if content_type != "application/json":
-        raise HTTPException(
-            status_code=415,
-            detail="Content-Type must be application/json",
-        )
-
 
 router = APIRouter(
     prefix="/api/v1/items",
     tags=["items"],
-    dependencies=[Depends(require_json_content_type)],
 )
-
-
-def parse_id(id: str) -> int:
-    try:
-        item_id = int(id)
-    except ValueError:
-        raise HTTPException(
-            status_code=400, detail="Invalid item ID"
-        ) from None
-
-    if not MIN_ITEM_ID <= item_id <= MAX_ITEM_ID:
-        raise HTTPException(status_code=400, detail="Invalid item ID")
-
-    return item_id
 
 
 def check_foreign_keys(session, data):
@@ -88,7 +49,7 @@ def check_foreign_keys(session, data):
             raise HTTPException(
                 status_code=400,
                 detail=f"Invalid {field}",
-            ) from None
+            )
 
 
 @router.get("", response_model=list[ItemSchema])
@@ -101,16 +62,10 @@ def list_items():
 
 @router.get("/{id}", response_model=ItemSchema)
 def get_item(id: str):
-    item_id = parse_id(id)
+    item_id = parse_id(id, "item")
 
     with get_session_factory()() as session:
-        item = session.get(ItemModel, item_id)
-
-        if item is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Item not found",
-            )
+        item = get_or_404(session, ItemModel, item_id, "item")
 
         return item
 
@@ -124,18 +79,12 @@ def create_item(data: ItemCreate, response: Response):
 
         item = ItemModel(**data.model_dump())
 
-        try:
+        with conflict_on_integrity_error(
+            session, "Could not create item because of a database constraint"
+        ):
             session.add(item)
             session.commit()
             session.refresh(item)
-
-        except IntegrityError:
-            session.rollback()
-            raise HTTPException(
-                status_code=409,
-                detail="Could not create item because of a "
-                "database constraint",
-            ) from None
 
         response.headers["Location"] = f"/api/v1/items/{item.id}"
 
@@ -144,16 +93,10 @@ def create_item(data: ItemCreate, response: Response):
 
 @router.put("/{id}", response_model=ItemSchema)
 def save_item(id: str, data: ItemInput):
-    item_id = parse_id(id)
+    item_id = parse_id(id, "item")
 
     with get_session_factory()() as session:
-        item = session.get(ItemModel, item_id)
-
-        if item is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Item not found",
-            )
+        item = get_or_404(session, ItemModel, item_id, "item")
 
         if data.id != item_id:
             raise HTTPException(
@@ -166,45 +109,28 @@ def save_item(id: str, data: ItemInput):
         for field, value in data.model_dump().items():
             setattr(item, field, value)
 
-        try:
+        with conflict_on_integrity_error(
+            session, "Could not update item because of a database constraint"
+        ):
             session.commit()
             session.refresh(item)
-
-        except IntegrityError:
-            session.rollback()
-            raise HTTPException(
-                status_code=409,
-                detail="Could not update item because of a "
-                "database constraint",
-            ) from None
 
         return item
 
 
 @router.delete("/{id}", status_code=status.HTTP_200_OK)
 def delete_item(id: str):
-    item_id = parse_id(id)
+    item_id = parse_id(id, "item")
 
     with get_session_factory()() as session:
-        item = session.get(ItemModel, item_id)
+        item = get_or_404(session, ItemModel, item_id, "item")
 
-        if item is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Item not found",
-            )
-
-        try:
+        with conflict_on_integrity_error(
+            session,
+            "Cannot delete item because it is being used by another resource",
+        ):
             session.delete(item)
             session.commit()
-
-        except IntegrityError:
-            session.rollback()
-            raise HTTPException(
-                status_code=409,
-                detail="Cannot delete item because it is being used by "
-                "another resource",
-            ) from None
 
         return {"detail": "Item deleted successfully"}
 
@@ -215,16 +141,10 @@ def delete_item(id: str):
     tags=["inventories"],
 )
 def get_item_inventory(id: str):
-    item_id = parse_id(id)
+    item_id = parse_id(id, "item")
 
     with get_session_factory()() as session:
-        item = session.get(ItemModel, item_id)
-
-        if item is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Item not found",
-            )
+        get_or_404(session, ItemModel, item_id, "item")
 
         inventory = (
             session.query(InventoryModel)
@@ -257,16 +177,10 @@ def get_item_inventory(id: str):
     tags=["inventories"],
 )
 def get_item_inventory_totals(id: str):
-    item_id = parse_id(id)
+    item_id = parse_id(id, "item")
 
     with get_session_factory()() as session:
-        item = session.get(ItemModel, item_id)
-
-        if item is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Item not found",
-            )
+        get_or_404(session, ItemModel, item_id, "item")
 
         totals = (
             session.query(
