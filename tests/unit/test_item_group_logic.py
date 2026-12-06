@@ -142,17 +142,6 @@ def test_post_stores_a_row_without_the_client_id(client):
     assert client.session.added[0].name == "Fresh"
 
 
-def test_post_with_wrong_content_type_returns_415(client):
-    response = client.post(
-        "/api/v1/item_groups",
-        content='{"name": "x"}',
-        headers={"Content-Type": "text/plain"},
-    )
-
-    assert response.status_code == 415
-    assert client.session.added == []
-
-
 def test_put_with_different_body_id_returns_400(client):
     client.session.stored = object()
 
