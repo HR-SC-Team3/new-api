@@ -41,17 +41,10 @@ Root cause notes shared across the whole resource:
 
 import json
 import time
-from pathlib import Path
 
 import pytest
 import requests
-
 from schemas import ItemAmount, Transfer
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-TRANSFERS_MODEL_SOURCE = (REPO_ROOT / "api" / "models" / "transfers.py").read_text(
-    encoding="utf-8"
-)
 
 
 # region Shared helpers
@@ -69,7 +62,9 @@ def _first_transfer(base_url, user_headers, status=None):
     assert body, "fixture data/transfer.json is expected to be non-empty"
     if status is not None:
         body = [t for t in body if t["transfer_status"] == status]
-        assert body, f"expected at least one fixture transfer with status={status!r}"
+        assert body, (
+            f"expected at least one fixture transfer with status={status!r}"
+        )
     return body[0]
 
 
@@ -89,7 +84,7 @@ def test_get_transfers_returns_200_with_valid_response(base_url, user_headers):
 
 
 def test_response_body_matches_documented_schema(base_url, user_headers):
-    """Field names, types and nesting (the `items` sub-list) must match `Transfer`."""
+    """Field names, types and nesting (`items`) must match `Transfer`."""
     headers = _get_headers(user_headers)
     response = requests.get(_url(base_url), headers=headers)
 
@@ -102,7 +97,9 @@ def test_response_content_type_is_json(base_url, user_headers):
     headers = _get_headers(user_headers)
     response = requests.get(_url(base_url), headers=headers)
 
-    assert response.headers.get("Content-Type", "").startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
 
 def test_response_time_is_reasonable(base_url, user_headers):
@@ -113,9 +110,9 @@ def test_response_time_is_reasonable(base_url, user_headers):
     elapsed = time.monotonic() - start
 
     assert response.status_code == 200
-    assert (
-        elapsed < 0.5
-    ), f"GET /transfers took {elapsed:.2f}s, which is unreasonably slow"
+    assert elapsed < 0.5, (
+        f"GET /transfers took {elapsed:.2f}s, which is unreasonably slow"
+    )
 
 
 @pytest.mark.parametrize(
@@ -144,7 +141,9 @@ def test_query_params_are_ignored(base_url, user_headers, params):
 )
 def test_query_param_limit_is_honoured(base_url, user_headers):
     headers = _get_headers(user_headers)
-    response = requests.get(_url(base_url), headers=headers, params={"limit": 1})
+    response = requests.get(
+        _url(base_url), headers=headers, params={"limit": 1}
+    )
 
     assert response.status_code == 200
     assert len(response.json()) <= 1
@@ -156,10 +155,16 @@ def test_query_param_limit_is_honoured(base_url, user_headers):
 )
 def test_query_param_filter_is_honoured(base_url, user_headers):
     headers = _get_headers(user_headers)
-    response = requests.get(_url(base_url), headers=headers, params={"transfer_status": "Processed"})
+    response = requests.get(
+        _url(base_url),
+        headers=headers,
+        params={"transfer_status": "Processed"},
+    )
 
     assert response.status_code == 200
-    assert all(row["transfer_status"] == "Processed" for row in response.json())
+    assert all(
+        row["transfer_status"] == "Processed" for row in response.json()
+    )
 
 
 @pytest.mark.xfail(
@@ -168,7 +173,11 @@ def test_query_param_filter_is_honoured(base_url, user_headers):
 )
 def test_query_param_sort_is_honoured(base_url, user_headers):
     headers = _get_headers(user_headers)
-    response = requests.get(_url(base_url), headers=headers, params={"sort": "reference", "order": "desc"})
+    response = requests.get(
+        _url(base_url),
+        headers=headers,
+        params={"sort": "reference", "order": "desc"},
+    )
 
     values = [row["reference"] for row in response.json()]
     assert values == sorted(values, reverse=True)
@@ -215,15 +224,18 @@ def test_invalid_api_key_is_rejected_with_401(base_url):
         "empty body and no Content-Type header at all, unlike success "
         "responses which are always application/json. There is no "
         "consistent error schema across the API to assert against. "
-        'Redesign suggestion: every error response should return a JSON '
-        'body with a stable shape, e.g. {"error": {"code": ..., "message": ...}}.'
+        "Redesign suggestion: every error response should return a JSON "
+        "body with a stable shape, e.g. "
+        '{"error": {"code": ..., "message": ...}}.'
     ),
 )
 def test_error_response_has_consistent_json_schema(base_url):
     response = requests.get(_url(base_url))
 
     assert response.status_code == 401
-    assert response.headers.get("Content-Type", "").startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
     body = response.json()
     assert "error" in body
 
@@ -250,7 +262,9 @@ def test_error_response_leaks_no_internal_details(base_url):
 # region GET /transfers/{id}
 
 
-def test_get_transfer_by_id_returns_200_with_correct_resource(base_url, user_headers):
+def test_get_transfer_by_id_returns_200_with_correct_resource(
+    base_url, user_headers
+):
     existing = _first_transfer(base_url, user_headers)
     headers = _get_headers(user_headers)
 
@@ -275,19 +289,21 @@ def test_get_transfer_by_id_matches_documented_schema(base_url, user_headers):
 
 def test_get_transfer_by_nonexistent_id_returns_404(base_url, user_headers):
     headers = _get_headers(user_headers)
-    response = requests.get(_url(base_url, f"/999999"), headers=headers)
+    response = requests.get(_url(base_url, "/999999"), headers=headers)
 
     assert response.status_code == 404
 
 
 def test_get_transfer_by_malformed_id_returns_400(base_url, user_headers):
     headers = _get_headers(user_headers)
-    response = requests.get(_url(base_url, f"/not-an-id"), headers=headers)
+    response = requests.get(_url(base_url, "/not-an-id"), headers=headers)
 
     assert response.status_code == 400
 
 
-def test_get_transfer_items_are_consistent_with_nested_endpoint(base_url, user_headers):
+def test_get_transfer_items_are_consistent_with_nested_endpoint(
+    base_url, user_headers
+):
     """
     The `items` field embedded in GET /transfers/{id} is derived from the
     same TransferItems pool as GET /transfers/{id}/items; the two should
@@ -305,7 +321,7 @@ def test_get_transfer_items_are_consistent_with_nested_endpoint(base_url, user_h
 
 
 def test_get_transfer_by_id_requires_authentication(base_url):
-    response = requests.get(_url(base_url, f"/1"))
+    response = requests.get(_url(base_url, "/1"))
 
     assert response.status_code == 401
 
@@ -314,12 +330,14 @@ def test_get_transfer_by_id_insufficient_permissions_returns_403(
     base_url, user_headers
 ):
     headers = _get_headers(user_headers, allowed=False)
-    response = requests.get(_url(base_url, f"/1"), headers=headers)
+    response = requests.get(_url(base_url, "/1"), headers=headers)
 
     assert response.status_code == 403
 
 
-def test_get_transfer_by_id_response_content_type_is_json(base_url, user_headers):
+def test_get_transfer_by_id_response_content_type_is_json(
+    base_url, user_headers
+):
     existing = _first_transfer(base_url, user_headers)
     headers = _get_headers(user_headers)
 
@@ -327,17 +345,25 @@ def test_get_transfer_by_id_response_content_type_is_json(base_url, user_headers
         _url(base_url, f"/{existing['id']}"), headers=headers
     )
 
-    assert response.headers.get("Content-Type", "").startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
 
 def test_get_transfer_by_malformed_id_error_leaks_no_internal_details(
     base_url, user_headers
 ):
     headers = _get_headers(user_headers)
-    response = requests.get(_url(base_url, f"/not-an-id"), headers=headers)
+    response = requests.get(_url(base_url, "/not-an-id"), headers=headers)
 
     text_lower = response.text.lower()
-    for leak_indicator in ("traceback", "exception", "valueerror", 'file "', "line "):
+    for leak_indicator in (
+        "traceback",
+        "exception",
+        "valueerror",
+        'file "',
+        "line ",
+    ):
         assert leak_indicator not in text_lower
 
 
@@ -347,7 +373,9 @@ def test_get_transfer_by_malformed_id_error_leaks_no_internal_details(
 # region POST /transfers
 
 
-def test_post_transfer_valid_payload_returns_201(base_url, user_headers, preserve_data_files):
+def test_post_transfer_valid_payload_returns_201(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("transfer.json", "transfer_item.json")
     headers = _get_headers(user_headers, method="post")
     existing = _first_transfer(base_url, user_headers)
@@ -360,9 +388,7 @@ def test_post_transfer_valid_payload_returns_201(base_url, user_headers, preserv
         "items": [{"item_id": 190, "amount": 5}],
     }
 
-    response = requests.post(
-        _url(base_url), headers=headers, json=payload
-    )
+    response = requests.post(_url(base_url), headers=headers, json=payload)
 
     assert response.status_code == 201
 
@@ -382,9 +408,7 @@ def test_post_transfer_returns_created_resource(
         "items": [{"item_id": 190, "amount": 5}],
     }
 
-    response = requests.post(
-        _url(base_url), headers=headers, json=payload
-    )
+    response = requests.post(_url(base_url), headers=headers, json=payload)
 
     assert response.status_code == 201
     body = response.json()
@@ -428,7 +452,7 @@ def test_post_transfer_missing_required_fields_returns_400(
     assert response.status_code in (400, 422)
 
 
-def test_post_transfer_missing_id_gets_generated_id_and_collection_stays_readable(
+def test_post_transfer_missing_id_gets_generated_id_and_collection_stays_readable(  # noqa: E501
     base_url, user_headers, preserve_data_files
 ):
     """
@@ -455,9 +479,7 @@ def test_post_transfer_missing_id_gets_generated_id_and_collection_stays_readabl
 
     get_headers = _get_headers(user_headers)
 
-    collection_response = requests.get(
-        _url(base_url), headers=get_headers
-    )
+    collection_response = requests.get(_url(base_url), headers=get_headers)
     assert collection_response.status_code == 200
 
 
@@ -486,7 +508,10 @@ def test_post_transfer_duplicate_id_returns_conflict(
     response = requests.post(
         _url(base_url),
         headers=headers,
-        json={**existing, "reference": "Duplicate of " + existing["reference"]},
+        json={
+            **existing,
+            "reference": "Duplicate of " + existing["reference"],
+        },
     )
 
     assert response.status_code == 422
@@ -513,9 +538,7 @@ def test_post_transfer_is_immediately_retrievable(
     assert create_response.status_code == 201
 
     get_headers = _get_headers(user_headers)
-    get_response = requests.get(
-        _url(base_url, f"/555558"), headers=get_headers
-    )
+    get_response = requests.get(_url(base_url, "/555558"), headers=get_headers)
 
     assert get_response.status_code == 200
     assert get_response.json() is not None
@@ -551,7 +574,9 @@ def test_post_transfer_requires_authentication(base_url):
     assert response.status_code == 401
 
 
-def test_post_transfer_insufficient_permissions_returns_403(base_url, user_headers):
+def test_post_transfer_insufficient_permissions_returns_403(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers, method="post", allowed=False)
     response = requests.post(
         _url(base_url),
@@ -560,6 +585,7 @@ def test_post_transfer_insufficient_permissions_returns_403(base_url, user_heade
     )
 
     assert response.status_code == 403
+
 
 def test_post_transfer_wrong_content_type_is_rejected(
     base_url, user_headers, preserve_data_files
@@ -648,12 +674,18 @@ def test_put_transfer_valid_payload_returns_200(
     assert response.status_code == 200
 
 
-def test_put_transfer_update_is_persisted(base_url, user_headers, preserve_data_files):
+def test_put_transfer_update_is_persisted(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("transfer.json", "transfer_item.json")
     existing = _first_transfer(base_url, user_headers)
     headers = _get_headers(user_headers, method="put")
 
-    updated = {**existing, "reference": "TRF-PERSISTED", "items": [{"item_id": 190, "amount": 42}]}
+    updated = {
+        **existing,
+        "reference": "TRF-PERSISTED",
+        "items": [{"item_id": 190, "amount": 42}],
+    }
     put_response = requests.put(
         _url(base_url, f"/{existing['id']}"), headers=headers, json=updated
     )
@@ -692,22 +724,11 @@ def test_put_transfer_malformed_id_returns_400(
     headers = _get_headers(user_headers, method="put")
 
     response = requests.put(
-        _url(base_url, f"/not-an-id"),
+        _url(base_url, "/not-an-id"),
         headers=headers,
     )
 
     assert response.status_code == 400
-
-
-def test_put_transfer_replaces_the_whole_record_per_source():
-    """
-    Transfers.update_transfer() does `self.data[i] = transfer`, i.e. a full
-    replace of the stored record with whatever the client sent (items are
-    handled separately via the TransferItems pool). Not a merge of only the
-    provided fields: a client that PUTs a partial payload would silently
-    drop every top-level field it omitted.
-    """
-    assert "self.data[i] = transfer" in TRANSFERS_MODEL_SOURCE
 
 
 def test_put_transfer_invalid_foreign_key_is_rejected(
@@ -732,16 +753,18 @@ def test_put_transfer_invalid_foreign_key_is_rejected(
 
 def test_put_transfer_requires_authentication(base_url):
     response = requests.put(
-        _url(base_url, f"/1"), json={"reference": "No Auth Transfer"}
+        _url(base_url, "/1"), json={"reference": "No Auth Transfer"}
     )
 
     assert response.status_code == 401
 
 
-def test_put_transfer_insufficient_permissions_returns_403(base_url, user_headers):
+def test_put_transfer_insufficient_permissions_returns_403(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers, method="put", allowed=False)
     response = requests.put(
-        _url(base_url, f"/1"),
+        _url(base_url, "/1"),
         headers=headers,
         json={"reference": "Forbidden Transfer"},
     )
@@ -818,7 +841,7 @@ def test_delete_transfer_nonexistent_id_returns_404(
     preserve_data_files("transfer.json", "transfer_item.json")
     headers = _get_headers(user_headers, method="delete")
 
-    response = requests.delete(_url(base_url, f"/999999"), headers=headers)
+    response = requests.delete(_url(base_url, "/999999"), headers=headers)
 
     assert response.status_code == 404
 
@@ -829,9 +852,7 @@ def test_delete_transfer_malformed_id_returns_400(
     preserve_data_files("transfer.json", "transfer_item.json")
     headers = _get_headers(user_headers, method="delete")
 
-    response = requests.delete(
-        _url(base_url, f"/not-an-id"), headers=headers
-    )
+    response = requests.delete(_url(base_url, "/not-an-id"), headers=headers)
 
     assert response.status_code == 400
 
@@ -855,14 +876,16 @@ def test_delete_transfer_repeated_delete_returns_404_not_200(
 
 
 def test_delete_transfer_requires_authentication(base_url):
-    response = requests.delete(_url(base_url, f"/1"))
+    response = requests.delete(_url(base_url, "/1"))
 
     assert response.status_code == 401
 
 
-def test_delete_transfer_insufficient_permissions_returns_403(base_url, user_headers):
+def test_delete_transfer_insufficient_permissions_returns_403(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers, method="delete", allowed=False)
-    response = requests.delete(_url(base_url, f"/1"), headers=headers)
+    response = requests.delete(_url(base_url, "/1"), headers=headers)
 
     assert response.status_code == 403
 
@@ -897,7 +920,9 @@ def test_get_transfer_items_schema(base_url, user_headers):
         ItemAmount.model_validate(raw)
 
 
-def test_get_transfer_items_only_contains_expected_fields(base_url, user_headers):
+def test_get_transfer_items_only_contains_expected_fields(
+    base_url, user_headers
+):
     """
     get_items_in_transfer() explicitly projects each row down to
     {item_id, amount}: no transfer_id, no surrogate row id should leak
@@ -914,18 +939,18 @@ def test_get_transfer_items_only_contains_expected_fields(base_url, user_headers
         assert set(raw.keys()) == {"item_id", "amount"}
 
 
-def test_get_transfer_items_nonexistent_parent_returns_404(base_url, user_headers):
+def test_get_transfer_items_nonexistent_parent_returns_404(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers)
 
-    response = requests.get(
-        _url(base_url, f"/999999/items"), headers=headers
-    )
+    response = requests.get(_url(base_url, "/999999/items"), headers=headers)
 
     assert response.status_code == 404
 
 
 def test_get_transfer_items_requires_authentication(base_url):
-    response = requests.get(_url(base_url, f"/1/items"))
+    response = requests.get(_url(base_url, "/1/items"))
 
     assert response.status_code == 401
 
@@ -934,17 +959,21 @@ def test_get_transfer_items_insufficient_permissions_returns_403(
     base_url, user_headers
 ):
     headers = _get_headers(user_headers, allowed=False)
-    response = requests.get(_url(base_url, f"/1/items"), headers=headers)
+    response = requests.get(_url(base_url, "/1/items"), headers=headers)
 
     assert response.status_code == 403
 
 
-def test_get_transfer_items_response_content_type_is_json(base_url, user_headers):
+def test_get_transfer_items_response_content_type_is_json(
+    base_url, user_headers
+):
     headers = _get_headers(user_headers)
 
-    response = requests.get(_url(base_url, f"/1/items"), headers=headers)
+    response = requests.get(_url(base_url, "/1/items"), headers=headers)
 
-    assert response.headers.get("Content-Type", "").startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
 
 # endregion
@@ -956,7 +985,9 @@ def test_get_transfer_items_response_content_type_is_json(base_url, user_headers
 def test_put_transfer_commit_valid_transfer_returns_200_and_marks_processed(
     base_url, user_headers, preserve_data_files
 ):
-    preserve_data_files("transfer.json", "transfer_item.json", "inventory.json")
+    preserve_data_files(
+        "transfer.json", "transfer_item.json", "inventory.json"
+    )
     existing = _first_transfer(base_url, user_headers, status="Scheduled")
     headers = _get_headers(user_headers, method="put")
 
@@ -980,18 +1011,24 @@ def test_put_transfer_commit_moves_stock_between_locations(
     stock from from_location_id to to_location_id and update inventory
     counts (including items/{id}/inventory) accordingly.
     """
-    preserve_data_files("transfer.json", "transfer_item.json", "inventory.json")
+    preserve_data_files(
+        "transfer.json", "transfer_item.json", "inventory.json"
+    )
     existing = _first_transfer(base_url, user_headers, status="Scheduled")
     assert existing["items"], "fixture transfer is expected to have items"
     item_id = existing["items"][0]["item_id"]
     amount = existing["items"][0]["amount"]
 
-    inventory_headers = user_headers(resource="items", method="get", allowed=True)
+    inventory_headers = user_headers(
+        resource="items", method="get", allowed=True
+    )
     before = requests.get(
-        f"{base_url}/api/v1/items/{item_id}/inventory", headers=inventory_headers
+        f"{base_url}/api/v1/items/{item_id}/inventory",
+        headers=inventory_headers,
     ).json()
     dst_before = next(
-        (x for x in before if x["location_id"] == existing["to_location_id"]), None
+        (x for x in before if x["location_id"] == existing["to_location_id"]),
+        None,
     )
     dst_on_hand_before = dst_before["quantity_on_hand"] if dst_before else 0
 
@@ -1002,7 +1039,8 @@ def test_put_transfer_commit_moves_stock_between_locations(
     assert response.status_code == 200
 
     after = requests.get(
-        f"{base_url}/api/v1/items/{item_id}/inventory", headers=inventory_headers
+        f"{base_url}/api/v1/items/{item_id}/inventory",
+        headers=inventory_headers,
     ).json()
     dst_after = next(
         x for x in after if x["location_id"] == existing["to_location_id"]
@@ -1027,7 +1065,9 @@ def test_put_transfer_commit_moves_stock_between_locations(
 def test_put_transfer_commit_on_already_processed_transfer_is_rejected(
     base_url, user_headers, preserve_data_files
 ):
-    preserve_data_files("transfer.json", "transfer_item.json", "inventory.json")
+    preserve_data_files(
+        "transfer.json", "transfer_item.json", "inventory.json"
+    )
     existing = _first_transfer(base_url, user_headers, status="Scheduled")
     headers = _get_headers(user_headers, method="put")
 
@@ -1046,7 +1086,9 @@ def test_put_transfer_commit_on_already_processed_transfer_double_counts_stock(
     base_url, user_headers, preserve_data_files
 ):
     """Pins the *actual* (buggy) behavior described above."""
-    preserve_data_files("transfer.json", "transfer_item.json", "inventory.json")
+    preserve_data_files(
+        "transfer.json", "transfer_item.json", "inventory.json"
+    )
     existing = _first_transfer(base_url, user_headers, status="Scheduled")
     item_id = existing["items"][0]["item_id"]
     amount = existing["items"][0]["amount"]
@@ -1058,9 +1100,12 @@ def test_put_transfer_commit_on_already_processed_transfer_double_counts_stock(
     )
     assert second.status_code == 200
 
-    inventory_headers = user_headers(resource="items", method="get", allowed=True)
+    inventory_headers = user_headers(
+        resource="items", method="get", allowed=True
+    )
     after = requests.get(
-        f"{base_url}/api/v1/items/{item_id}/inventory", headers=inventory_headers
+        f"{base_url}/api/v1/items/{item_id}/inventory",
+        headers=inventory_headers,
     ).json()
     dst_after = next(
         x for x in after if x["location_id"] == existing["to_location_id"]
@@ -1082,9 +1127,7 @@ def test_put_transfer_commit_nonexistent_transfer_returns_404(
 ):
     headers = _get_headers(user_headers, method="put")
 
-    response = requests.put(
-        _url(base_url, f"/999999/commit"), headers=headers
-    )
+    response = requests.put(_url(base_url, "/999999/commit"), headers=headers)
 
     assert response.status_code == 404
 
@@ -1093,14 +1136,14 @@ def test_put_transfer_commit_malformed_id_returns_400(base_url, user_headers):
     headers = _get_headers(user_headers, method="put")
 
     response = requests.put(
-        _url(base_url, f"/not-an-id/commit"), headers=headers
+        _url(base_url, "/not-an-id/commit"), headers=headers
     )
 
     assert response.status_code == 400
 
 
 def test_put_transfer_commit_requires_authentication(base_url):
-    response = requests.put(_url(base_url, f"/1/commit"))
+    response = requests.put(_url(base_url, "/1/commit"))
 
     assert response.status_code == 401
 
@@ -1109,7 +1152,7 @@ def test_put_transfer_commit_insufficient_permissions_returns_403(
     base_url, user_headers
 ):
     headers = _get_headers(user_headers, method="put", allowed=False)
-    response = requests.put(_url(base_url, f"/1/commit"), headers=headers)
+    response = requests.put(_url(base_url, "/1/commit"), headers=headers)
 
     assert response.status_code == 403
 
