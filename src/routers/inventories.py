@@ -1,7 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status, Response
 from schema_validations import Inventory as InventorySchema
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import func
 
 from models import (
     Inventory as InventoryModel,
@@ -11,11 +10,7 @@ from models import (
 
 from db import get_session_factory
 
-from schema_validations import (
-    Item as ItemSchema,
-    Location as LocationSchema,
-    InventoryInput
-)
+from schema_validations import InventoryInput
 
 
 def require_json_content_type(request: Request) -> None:
@@ -25,17 +20,23 @@ def require_json_content_type(request: Request) -> None:
     content_type = content_type.split(";")[0].strip().lower()
 
     if content_type != "application/json":
-        raise HTTPException(status_code=415, details="Content-type must be application/json")
+        raise HTTPException(status_code=415, detail="Content-type must be application/json")
     
 router = APIRouter(prefix="/api/v1/inventories", tags=["inventories"], dependencies=[Depends(require_json_content_type)])
 
 def parse_id(id: str) -> int:
     try:
         Inventory_id = int(id)
-    except ValueError:
+        if Inventory_id <= 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid inventory ID"
+            )
+    except (ValueError, TypeError):
         raise HTTPException(
             status_code=400,
             detail="Invalid inventory ID")
+
 
     return Inventory_id
 
@@ -58,22 +59,23 @@ def check_duplicate_inventory(session, data, exclude_id=None):
     InventoryModel.location_id == data.location_id)
 
     if exclude_id is not None:
+        query = query.filter(InventoryModel.id != exclude_id)
+    if query.first() is not None:
         raise HTTPException(
             status_code=409,
             detail="Inventory already exists for this item and location"
         )
 
-
 @router.get("", response_model=list[InventorySchema])
 def list_inventories(
     skip: int = Query(default =0 , ge= 0),
-    limit: int = Query(default = 0, ge= 0),
+    limit: int = Query(default = 100, gt= 0),
 
-    item_id: int | None = Query(default= 0, gt = 0),
-    location_id: int | None = Query(default=0, gt= 0),
+    item_id: int | None = Query(default= None, gt = 0),
+    location_id: int | None = Query(default=None, gt= 0),
 
     sort_by: str = Query(default="id"),
-    sort_order:str = Query(default= None, pattern="^(asc}desc)$")
+    sort_order:str = Query(default= "asc", pattern="^(asc|desc)$")
 
 ):
     allowed_sort_fields = {
@@ -104,10 +106,12 @@ def list_inventories(
             query = query.order_by(sort_column.asc())
 
         inventory = query.offset(skip).limit(limit).all()
+        if not inventory: 
+            raise HTTPException(status_code=404, detail="No inventory found")
         return inventory
     
 @router.get("/{id}", response_model=InventorySchema)
-def get_inventory(id: int):
+def get_inventory(id: str):
     inventory_id = parse_id(id)
 
     with get_session_factory()() as session:
@@ -115,20 +119,17 @@ def get_inventory(id: int):
         if inventory is None:
                 raise HTTPException(
                 status_code=404,
-                detail=f"Iventory not found",)
+                detail="Inventory not found",)
 
         return inventory
 
 @router.post("", response_model=InventorySchema ,status_code=status.HTTP_201_CREATED)
-def create_inventory(data: dict):
+def create_inventory(data: InventoryInput, response: Response):
     with get_session_factory()() as session:
-        if session.get(InventoryModel, data.id) is not None:
-            raise HTTPException(
-            status_code=409,
-            detail=f"Iventory already exists",)
         check_foreign_key(session, data)
         check_duplicate_inventory(session, data)
-        inventory = InventoryModel(**data.model_dump())
+        inventory_data = data.model_dump()
+        inventory = InventoryModel(**inventory_data)
 
         try:
             session.add(inventory)
@@ -138,25 +139,23 @@ def create_inventory(data: dict):
             session.rollback()
             raise HTTPException(
             status_code=409,
-            detail=f"Iventory already exists",)
+            detail=f"Inventory already exists",)
 
-        Response.headers["Location"] = (f"/api/v1/inventories/{inventory.id}")
+        response.headers["Location"] = (
+            f"/api/v1/inventories/{inventory.id}"
+        )
 
         return inventory
 
-@router.put("/{id}", sresponse_model=InventorySchema)
-def update_inventory(id: int, data: InventoryModel):
+@router.put("/{id}", response_model=InventorySchema, status_code=status.HTTP_200_OK)
+def update_inventory(id: str, data: InventoryInput):
     inventory_id = parse_id(id)
-
     with get_session_factory()() as session:
         inventory = session.get(InventoryModel, inventory_id)
-        if  inventory is None:
-            raise HTTPException(status_code=404, detail = "Inventory not found",)
-
-        if data.id != inventory_id:
-            raise HTTPException(status_code=400, detail = "The inventory id in the body must match the URL")
-
-        check_foreign_key(session,data)
+        if inventory is None:
+            raise HTTPException(status_code=404, detail="Inventory not found")
+        check_foreign_key(session, data)
+        check_duplicate_inventory(session, data, exclude_id=inventory_id)
         for field, value in data.model_dump().items():
             setattr(inventory, field, value)
         try:
@@ -164,11 +163,12 @@ def update_inventory(id: int, data: InventoryModel):
             session.refresh(inventory)
         except IntegrityError:
             session.rollback()
-            raise HTTPException(status_code=409, detail = "Could not update the inventory")
+            raise HTTPException(status_code=409,detail="Could not update the inventory")
+
         return inventory
 
 @router.delete("/{id}", status_code=status.HTTP_200_OK)
-def delete_inventory(id: int):
+def delete_inventory(id: str):
     inventory_id = parse_id(id)
     with get_session_factory()() as session:
         inventory = session.get(InventoryModel, inventory_id)
@@ -177,7 +177,7 @@ def delete_inventory(id: int):
         try:
             session.delete(inventory)
             session.commit()
-        except:
+        except IntegrityError:
             session.rollback()
             raise HTTPException(status_code=409, detail = "Cannot delete the inventory because it is being used by another resource")
         return {"detail": "Inventory has been deleted successfully"}
