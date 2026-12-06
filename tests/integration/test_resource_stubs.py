@@ -9,7 +9,6 @@ Resources = (
     "warehouses",
     "locations",
     "item_lines",
-    "item_groups",
     "item_types",
     "suppliers",
     "orders",
@@ -67,7 +66,6 @@ def test_inventory_by_id_returns_404(user_headers, method):
 NESTED_STUBS = (
     ("GET", "/api/v1/warehouses/1/locations", None),
     ("GET", "/api/v1/item_lines/1/items", None),
-    ("GET", "/api/v1/item_groups/1/items", None),
     ("GET", "/api/v1/item_types/1/items", None),
     ("GET", "/api/v1/suppliers/1/items", None),
     ("GET", "/api/v1/orders/1/items", None),

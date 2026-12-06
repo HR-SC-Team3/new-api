@@ -4,11 +4,10 @@ import uuid
 
 import pytest
 import requests
-
 from schemas import Item
 
-
 # region Shared helpers
+
 
 def _url(base_url, path=""):
     return f"{base_url}/api/v1/items{path}"
@@ -18,55 +17,35 @@ def _get_headers(user_headers, method="get", allowed=True):
     return user_headers(resource="items", method=method, allowed=allowed)
 
 
-def _unique_item_id(base_url, user_headers):
-    headers = _get_headers(user_headers)
-
-    while True:
-        item_id = uuid.uuid4().int % 1_000_000_000 + 1_000_000_000
-
-        response = requests.get(
-            _url(base_url, f"/{item_id}"),
-            headers=headers,
-        )
-
-        if response.status_code == 404:
-            return item_id
-
-        assert response.status_code == 200, response.text
+def _unique_code():
+    return f"ITM-{uuid.uuid4().hex}"
 
 
 def _register_item_for_cleanup(
-    base_url, user_headers, cleanup_items, item_id, code, status_code
+    base_url, user_headers, cleanup_items, code, response
 ):
-    if status_code == 201:
-        cleanup_items.append(item_id)
+    if response.status_code == 201:
+        cleanup_items.append(response.json()["id"])
         return
 
-    if status_code == 409:
-        return
-
-    response = requests.get(
-        _url(base_url, f"/{item_id}"),
+    # A failed POST can still have stored the row, so look it up by its code.
+    items = requests.get(
+        _url(base_url),
         headers=_get_headers(user_headers),
-    )
+    ).json()
 
-    if (
-        response.status_code == 200
-        and response.json().get("code") == code
-    ):
-        cleanup_items.append(item_id)
+    cleanup_items.extend(item["id"] for item in items if item["code"] == code)
 
 
 @pytest.fixture
 def created_item(base_url, user_headers, cleanup_items):
-    item_id = _unique_item_id(base_url, user_headers)
+    code = _unique_code()
 
     payload = {
-        "id": item_id,
-        "code": f"ITM-{item_id}",
+        "code": code,
         "description": "Temporary Test Item",
-        "barcode": f"TEST-{item_id}",
-        "model_number": f"MODEL-{item_id}",
+        "barcode": f"TEST-{code}",
+        "model_number": f"MODEL-{code}",
         "commodity_code": 12345,
         "unit_weight": 1.5,
         "item_line_id": None,
@@ -77,7 +56,7 @@ def created_item(base_url, user_headers, cleanup_items):
         "packaging_type": "Box",
         "order_multiple": 1,
         "supplier_id": None,
-        "supplier_sku": f"SKU-{item_id}",
+        "supplier_sku": f"SKU-{code}",
     }
 
     response = requests.post(
@@ -90,9 +69,8 @@ def created_item(base_url, user_headers, cleanup_items):
         base_url,
         user_headers,
         cleanup_items,
-        item_id,
         payload["code"],
-        response.status_code,
+        response,
     )
 
     assert response.status_code == 201, response.text
@@ -151,9 +129,9 @@ def test_response_content_type_is_json(base_url, user_headers):
 
     response = requests.get(_url(base_url), headers=headers)
 
-    assert response.headers.get(
-        "Content-Type", ""
-    ).startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
 
 def test_response_time_is_reasonable(base_url, user_headers):
@@ -166,9 +144,9 @@ def test_response_time_is_reasonable(base_url, user_headers):
     elapsed = time.monotonic() - start
 
     assert response.status_code == 200
-    assert (
-        elapsed < 0.5
-    ), f"GET /items took {elapsed:.2f}s, which is unreasonably slow"
+    assert elapsed < 0.5, (
+        f"GET /items took {elapsed:.2f}s, which is unreasonably slow"
+    )
 
 
 @pytest.mark.parametrize(
@@ -200,7 +178,9 @@ def test_query_params_are_ignored(base_url, user_headers, params):
 def test_query_param_limit_is_honoured(base_url, user_headers):
     headers = _get_headers(user_headers)
 
-    response = requests.get(_url(base_url), headers=headers, params={"limit": 1})
+    response = requests.get(
+        _url(base_url), headers=headers, params={"limit": 1}
+    )
 
     assert response.status_code == 200
     assert len(response.json()) <= 1
@@ -268,9 +248,7 @@ def test_sort_description_returns_correctly_ordered_results(
     body = response.json()
 
     descriptions = [
-        item["description"]
-        for item in body
-        if "description" in item
+        item["description"] for item in body if "description" in item
     ]
 
     assert descriptions == sorted(descriptions)
@@ -280,9 +258,7 @@ def test_sort_description_returns_correctly_ordered_results(
     strict=True,
     reason="Query parameters are ignored, so this is not honoured",
 )
-def test_empty_result_set_returns_200_with_empty_array(
-    base_url, user_headers
-):
+def test_empty_result_set_returns_200_with_empty_array(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
@@ -332,9 +308,9 @@ def test_error_response_has_consistent_json_schema(base_url):
     response = requests.get(_url(base_url))
 
     assert response.status_code == 401
-    assert response.headers.get(
-        "Content-Type", ""
-    ).startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
     body = response.json()
 
@@ -391,9 +367,7 @@ def test_get_item_by_id_matches_documented_schema(
     Item.model_validate(response.json())
 
 
-def test_get_item_by_nonexistent_id_returns_404(
-    base_url, user_headers
-):
+def test_get_item_by_nonexistent_id_returns_404(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
@@ -404,9 +378,7 @@ def test_get_item_by_nonexistent_id_returns_404(
     assert response.status_code == 404
 
 
-def test_get_item_by_malformed_id_returns_400(
-    base_url, user_headers
-):
+def test_get_item_by_malformed_id_returns_400(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
@@ -423,9 +395,7 @@ def test_get_item_requires_authentication(base_url):
     assert response.status_code == 401
 
 
-def test_get_item_insufficient_permissions_returns_403(
-    base_url, user_headers
-):
+def test_get_item_insufficient_permissions_returns_403(base_url, user_headers):
     headers = _get_headers(
         user_headers,
         allowed=False,
@@ -448,9 +418,9 @@ def test_get_item_response_content_type_is_json(
         headers=_get_headers(user_headers),
     )
 
-    assert response.headers.get(
-        "Content-Type", ""
-    ).startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
 
 def test_get_item_malformed_id_error_leaks_no_internal_details(
@@ -482,11 +452,8 @@ def test_get_item_malformed_id_error_leaks_no_internal_details(
 def test_post_item_returns_created_resource_with_id(
     base_url, user_headers, cleanup_items
 ):
-    item_id = _unique_item_id(base_url, user_headers)
-
     payload = {
-        "id": item_id,
-        "code": f"ITM-{item_id}",
+        "code": _unique_code(),
         "description": "Test Item",
     }
 
@@ -505,9 +472,8 @@ def test_post_item_returns_created_resource_with_id(
         base_url,
         user_headers,
         cleanup_items,
-        item_id,
         payload["code"],
-        response.status_code,
+        response,
     )
 
     assert response.status_code == 201
@@ -515,18 +481,15 @@ def test_post_item_returns_created_resource_with_id(
     body = response.json()
 
     assert "id" in body
-    assert body["id"] == item_id
+    assert body["code"] == payload["code"]
     assert body["description"] == "Test Item"
 
 
 def test_post_item_response_points_to_new_resource(
     base_url, user_headers, cleanup_items
 ):
-    item_id = _unique_item_id(base_url, user_headers)
-
     payload = {
-        "id": item_id,
-        "code": f"ITM-{item_id}",
+        "code": _unique_code(),
         "description": "Location Test Item",
     }
 
@@ -545,22 +508,18 @@ def test_post_item_response_points_to_new_resource(
         base_url,
         user_headers,
         cleanup_items,
-        item_id,
         payload["code"],
-        response.status_code,
+        response,
     )
 
     assert response.status_code == 201
 
-    assert (
-        "Location" in response.headers
-        or response.json().get("id") == item_id
+    assert response.headers["Location"] == (
+        f"/api/v1/items/{response.json()['id']}"
     )
 
 
-def test_post_item_missing_required_fields_returns_400(
-    base_url, user_headers
-):
+def test_post_item_missing_required_fields_returns_400(base_url, user_headers):
 
     headers = _get_headers(
         user_headers,
@@ -576,9 +535,7 @@ def test_post_item_missing_required_fields_returns_400(
     assert response.status_code in (400, 422)
 
 
-def test_post_item_invalid_field_type_is_rejected(
-    base_url, user_headers
-):
+def test_post_item_invalid_field_type_is_rejected(base_url, user_headers):
 
     headers = _get_headers(
         user_headers,
@@ -589,45 +546,51 @@ def test_post_item_invalid_field_type_is_rejected(
         _url(base_url),
         headers=headers,
         json={
-            "id": "not-an-int",
-            "code": "ITM-BAD",
+            "code": 12345,
             "description": "Bad Type Item",
         },
     )
 
     assert response.status_code in (400, 422)
 
-def test_post_item_duplicate_id_returns_conflict(
-    base_url, user_headers, created_item
+
+def test_post_item_existing_id_is_ignored(
+    base_url, user_headers, cleanup_items, created_item
 ):
 
     existing = created_item
-
-    headers = _get_headers(
-        user_headers,
-        method="post",
-    )
+    payload = {**existing, "code": _unique_code()}
 
     response = requests.post(
         _url(base_url),
-        headers=headers,
-        json={
-            **existing,
-            "description": "Duplicate Item",
-        },
+        headers=_get_headers(user_headers, method="post"),
+        json=payload,
     )
 
-    assert response.status_code in (400, 409, 422)
+    _register_item_for_cleanup(
+        base_url,
+        user_headers,
+        cleanup_items,
+        payload["code"],
+        response,
+    )
+
+    assert response.status_code == 201
+    assert response.json()["id"] != existing["id"]
+
+    original = requests.get(
+        _url(base_url, f"/{existing['id']}"),
+        headers=_get_headers(user_headers),
+    )
+
+    assert original.json() == existing
 
 
 def test_post_item_is_immediately_retrievable(
     base_url, user_headers, cleanup_items
 ):
-    item_id = _unique_item_id(base_url, user_headers)
-
     payload = {
-        "id": item_id,
-        "code": f"ITM-{item_id}",
+        "code": _unique_code(),
         "description": "Retrievable Item",
     }
 
@@ -641,15 +604,14 @@ def test_post_item_is_immediately_retrievable(
         base_url,
         user_headers,
         cleanup_items,
-        item_id,
         payload["code"],
-        create_response.status_code,
+        create_response,
     )
 
     assert create_response.status_code == 201
 
     get_response = requests.get(
-        _url(base_url, f"/{item_id}"),
+        _url(base_url, f"/{create_response.json()['id']}"),
         headers=_get_headers(user_headers),
     )
 
@@ -673,11 +635,8 @@ def test_post_item_invalid_foreign_key_is_rejected(
     cleanup_items,
     foreign_key,
 ):
-    item_id = _unique_item_id(base_url, user_headers)
-
     payload = {
-        "id": item_id,
-        "code": f"ITM-{item_id}",
+        "code": _unique_code(),
         "description": "Invalid Foreign Key Test",
         foreign_key: 999999,
     }
@@ -692,9 +651,8 @@ def test_post_item_invalid_foreign_key_is_rejected(
         base_url,
         user_headers,
         cleanup_items,
-        item_id,
         payload["code"],
-        response.status_code,
+        response,
     )
 
     assert response.status_code in (400, 404, 409, 422)
@@ -727,9 +685,7 @@ def test_post_item_insufficient_permissions_returns_403(
     assert response.status_code == 403
 
 
-def test_post_item_wrong_content_type_is_rejected(
-    base_url, user_headers
-):
+def test_post_item_wrong_content_type_is_rejected(base_url, user_headers):
 
     headers = {
         **_get_headers(user_headers, method="post"),
@@ -745,9 +701,7 @@ def test_post_item_wrong_content_type_is_rejected(
     assert response.status_code == 415
 
 
-def test_post_item_malformed_json_body_returns_400(
-    base_url, user_headers
-):
+def test_post_item_malformed_json_body_returns_400(base_url, user_headers):
 
     headers = {
         **_get_headers(user_headers, method="post"),
@@ -816,9 +770,7 @@ def test_put_item_valid_payload_returns_200(
     assert response.status_code == 200
 
 
-def test_put_item_update_is_persisted(
-    base_url, user_headers, created_item
-):
+def test_put_item_update_is_persisted(base_url, user_headers, created_item):
 
     existing = created_item
 
@@ -843,9 +795,7 @@ def test_put_item_update_is_persisted(
     assert get_response.json()["description"] == "Persisted Item"
 
 
-def test_put_item_nonexistent_id_returns_404(
-    base_url, user_headers
-):
+def test_put_item_nonexistent_id_returns_404(base_url, user_headers):
 
     updated = {
         "id": 999999,
@@ -862,9 +812,7 @@ def test_put_item_nonexistent_id_returns_404(
     assert response.status_code == 404
 
 
-def test_put_item_malformed_id_returns_400(
-    base_url, user_headers
-):
+def test_put_item_malformed_id_returns_400(base_url, user_headers):
 
     payload = {
         "id": 1,
@@ -942,9 +890,7 @@ def test_put_item_requires_authentication(base_url):
     assert response.status_code == 401
 
 
-def test_put_item_insufficient_permissions_returns_403(
-    base_url, user_headers
-):
+def test_put_item_insufficient_permissions_returns_403(base_url, user_headers):
     headers = _get_headers(
         user_headers,
         method="put",
@@ -964,6 +910,7 @@ def test_put_item_insufficient_permissions_returns_403(
 
 
 # region DELETE /items/{id}
+
 
 def test_delete_item_valid_id_returns_200(
     base_url, user_headers, created_item
@@ -1000,9 +947,7 @@ def test_delete_item_resource_is_actually_gone(
     assert get_response.status_code == 404
 
 
-def test_delete_item_nonexistent_id_returns_404(
-    base_url, user_headers
-):
+def test_delete_item_nonexistent_id_returns_404(base_url, user_headers):
 
     response = requests.delete(
         _url(base_url, "/999999"),
@@ -1011,9 +956,8 @@ def test_delete_item_nonexistent_id_returns_404(
 
     assert response.status_code == 404
 
-def test_delete_item_malformed_id_returns_400(
-    base_url, user_headers
-):
+
+def test_delete_item_malformed_id_returns_400(base_url, user_headers):
 
     response = requests.delete(
         _url(base_url, "/not-an-id"),
@@ -1073,17 +1017,13 @@ def test_delete_item_insufficient_permissions_returns_403(
     assert response.status_code == 403
 
 
-
-
 # endregion
 
 
 # region GET /items/{id}/inventory
 
 
-def test_get_item_inventory_returns_200(
-    base_url, user_headers, created_item
-):
+def test_get_item_inventory_returns_200(base_url, user_headers, created_item):
 
     response = requests.get(
         _url(base_url, f"/{created_item['id']}/inventory"),
@@ -1157,9 +1097,9 @@ def test_get_item_inventory_response_content_type_is_json(
         headers=_get_headers(user_headers),
     )
 
-    assert response.headers.get(
-        "Content-Type", ""
-    ).startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
 
 # endregion
@@ -1209,9 +1149,7 @@ def test_get_item_inventory_totals_nonexistent_item_returns_404(
     assert response.status_code == 404
 
 
-def test_get_item_inventory_totals_requires_authentication(
-    base_url
-):
+def test_get_item_inventory_totals_requires_authentication(base_url):
     response = requests.get(
         _url(base_url, "/1/inventory/totals"),
     )
@@ -1244,9 +1182,9 @@ def test_get_item_inventory_totals_response_content_type_is_json(
         headers=_get_headers(user_headers),
     )
 
-    assert response.headers.get(
-        "Content-Type", ""
-    ).startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
 
 # endregion
@@ -1258,8 +1196,6 @@ def test_get_item_inventory_totals_response_content_type_is_json(
 @pytest.mark.parametrize(
     "override, expected_message",
     [
-        ({"id": 0}, "greater than 0"),
-        ({"id": 2_147_483_648}, "less than or equal to 2147483647"),
         ({"case_size": 0}, "greater than 0"),
         ({"order_multiple": -1}, "greater than 0"),
         ({"unit_weight": -0.1}, "greater than or equal to 0"),
@@ -1268,20 +1204,26 @@ def test_get_item_inventory_totals_response_content_type_is_json(
         ({"item_group_id": 2_147_483_648}, "less than or equal to 2147483647"),
         ({"item_type_id": 2_147_483_648}, "less than or equal to 2147483647"),
         ({"supplier_id": 2_147_483_648}, "less than or equal to 2147483647"),
-        ({"commodity_code": 2_147_483_648}, "less than or equal to 2147483647"),
-        ({"min_purchase_qty": 2_147_483_648}, "less than or equal to 2147483647"),
+        (
+            {"commodity_code": 2_147_483_648},
+            "less than or equal to 2147483647",
+        ),
+        (
+            {"min_purchase_qty": 2_147_483_648},
+            "less than or equal to 2147483647",
+        ),
         ({"case_size": 2_147_483_648}, "less than or equal to 2147483647"),
-        ({"order_multiple": 2_147_483_648}, "less than or equal to 2147483647"),
+        (
+            {"order_multiple": 2_147_483_648},
+            "less than or equal to 2147483647",
+        ),
     ],
 )
 def test_post_item_rejects_out_of_range_values(
     base_url, user_headers, override, expected_message
 ):
-    item_id = _unique_item_id(base_url, user_headers)
-
     payload = {
-        "id": item_id,
-        "code": f"ITM-{item_id}",
+        "code": _unique_code(),
         "description": "Range Validation Test",
         **override,
     }
@@ -1294,5 +1236,6 @@ def test_post_item_rejects_out_of_range_values(
 
     assert response.status_code == 422
     assert expected_message in response.json()["error"]
+
 
 # endregion
