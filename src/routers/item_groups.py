@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, Response, status
 
 from db import get_session_factory
 from models import Item as ItemModel, ItemGroup as ItemGroupModel
@@ -6,7 +6,6 @@ from routers.common import (
     conflict_on_integrity_error,
     get_or_404,
     parse_id,
-    require_json_content_type,
 )
 from schema_validations import (
     Item as ItemSchema,
@@ -18,7 +17,6 @@ from schema_validations import (
 router = APIRouter(
     prefix="/api/v1/item_groups",
     tags=["item_groups"],
-    dependencies=[Depends(require_json_content_type)],
 )
 
 

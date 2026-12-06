@@ -2,24 +2,10 @@
 
 from contextlib import contextmanager
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 
 from schema_validations import MAX_INT32
-
-
-def require_json_content_type(request: Request) -> None:
-    if request.method not in ("POST", "PUT"):
-        return
-
-    content_type = request.headers.get("content-type", "")
-    content_type = content_type.split(";")[0].strip().lower()
-
-    if content_type != "application/json":
-        raise HTTPException(
-            status_code=415,
-            detail="Content-Type must be application/json",
-        )
 
 
 def parse_id(id: str, name: str) -> int:

@@ -1,6 +1,5 @@
 from fastapi import (
     APIRouter,
-    Depends,
     HTTPException,
     Response,
     status,
@@ -20,7 +19,6 @@ from routers.common import (
     conflict_on_integrity_error,
     get_or_404,
     parse_id,
-    require_json_content_type,
 )
 from schema_validations import (
     Inventory as InventorySchema,
@@ -33,7 +31,6 @@ from schema_validations import (
 router = APIRouter(
     prefix="/api/v1/items",
     tags=["items"],
-    dependencies=[Depends(require_json_content_type)],
 )
 
 
