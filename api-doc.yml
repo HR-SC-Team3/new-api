@@ -495,7 +495,7 @@ paths:
                 - item_lines
             summary: Delete an item line
             description: >-
-                Returns 409 while any item still references the group (v1 ticket 118).
+                Returns 409 while any item still references the lines (v1 ticket 118).
             responses:
                 "200":
                     description: OK
@@ -516,7 +516,7 @@ paths:
             tags:
                 - item_lines
                 - items
-            summary: List the items in this item group
+            summary: List the items in this item line
             description: >-
                 Returns full item objects, ordered by id (v1 ticket 115).
             responses:

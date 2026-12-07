@@ -45,7 +45,7 @@ def create_item_line(data: ItemLineCreate, response: Response):
 
         with conflict_on_integrity_error(
             session,
-            "A item line with this code already exists"
+            "An item line with this name already exists"
         ):
             session.commit()
             session.refresh(item_line)

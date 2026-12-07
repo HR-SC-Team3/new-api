@@ -230,5 +230,5 @@ class ItemLineCreate(BaseModel):
     description: str | None = None
 
 
-class ItemLineInput(ItemGroupCreate):
+class ItemLineInput(ItemLineCreate):
     id: PositiveInt32 | None = None
