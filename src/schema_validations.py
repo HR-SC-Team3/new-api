@@ -175,6 +175,7 @@ class Shipment(BaseModel):
     payment_type: str
     items: list[ItemAmount] | None = None
 
+
 class Client(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -189,12 +190,14 @@ class Client(BaseModel):
     contact_phone: str
     contact_email: str
 
+
 class ItemType(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
     id: PositiveInt
     name: str
     description: str
+
 
 class Item(BaseModel):
     model_config = ConfigDict(from_attributes=True)
