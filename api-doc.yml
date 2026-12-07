@@ -788,9 +788,8 @@ paths:
                 description: Field used to sort inventory rows
                 schema:
                   type: string
-                  default: id
+                  default: item_id
                   enum:
-                      - id
                       - item_id
                       - location_id
                       - quantity_on_hand
@@ -811,7 +810,7 @@ paths:
 
             responses:
                 "200":
-                    description: Ok. Returns an empty array if no inventory rows match
+                    description: Inventory rows matching the query
                     content:
                         application/json:
                             schema:
@@ -826,6 +825,8 @@ paths:
                     $ref: "#/components/responses/Forbidden"
                 "422":
                     description: Invalid query parameters
+                "404":
+                    description: No inventory rows match the query
         post:
             tags:
                 - inventories
@@ -879,7 +880,7 @@ paths:
                         schema:
                             $ref: "#/components/schemas/Inventory"
                 "400":
-                    description: Invalid inventory ID
+                    description: Invalid item_id or location_id
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
@@ -933,7 +934,7 @@ paths:
                                         type: string
                                         example: Inventory has been deleted successfully
                 "400":
-                    description: Invalid inventory ID
+                    description: Invalid item_id or location_id
                 "404":
                     description: Not Found
                 "409":

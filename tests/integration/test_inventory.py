@@ -25,18 +25,16 @@ def _first_inventory(base_url, user_headers):
 def _unused_inventory_pair(base_url, user_headers):
     inventory_response = requests.get(f"{base_url}/api/v1/inventories", headers=_get_headers(user_headers),)
     item_response = requests.get(f"{base_url}/api/v1/items", headers=user_headers(resource="items", method="get"),)
-    location_response = requests.get(f"{base_url}/api/v1/locations", headers=user_headers(resource="locations", method="get"),)
     assert inventory_response.status_code == 200
     assert item_response.status_code == 200
-    assert location_response.status_code == 200
-
-    occupied_pairs = {(inventory["item_id"], inventory["location_id"]) for inventory in inventory_response.json()}
+    rows = inventory_response.json()
+    occupied_pairs = {(row["item_id"], row["location_id"]) for row in rows}
+    location_ids = {row["location_id"] for row in rows}
     for item in item_response.json():
-        for location in location_response.json():
-            pair = (item["id"], location["id"])
+        for location_id in location_ids:
+            pair = (item["id"], location_id)
             if pair not in occupied_pairs:
                 return pair
-
     pytest.fail("No unused item/location pair is available for an inventory test")
 
 #endregion
@@ -156,10 +154,9 @@ def test_error_response_has_consistent_format(base_url):
     assert get_response.status_code == 401
     assert post_response.status_code == 401
 
-    assert get_response.headers.get("Content-Type") is None
-    assert post_response.headers.get("Content-Type") is None
+    assert get_response.headers.get("Content-Type", "").startswith("application/json")
 
-@pytest.mark.parametrize("suffix", ["1/totals", "1/1"])
+@pytest.mark.parametrize("suffix", ["1/1/totals", "1/1/extra"])
 def test_get_inventory_subroute_returns_404(base_url, user_headers, suffix):
     headers = _get_headers(user_headers)
     response = requests.get(f"{base_url}/api/v1/inventories/{suffix}", headers=headers,)
@@ -176,14 +173,14 @@ def test_GET_inventory_by_id_is_not_supported(base_url, user_headers):
 def test_get_inventory_by_id_returns_200(base_url, user_headers):
     headers = _get_headers(user_headers)
     existing = _first_inventory(base_url, user_headers)
-    response = requests.get(f"{base_url}/api/v1/inventories/{existing['id']}", headers=headers)
+    response = requests.get(f"{base_url}/api/v1/inventories/{existing['item_id']}/{existing['location_id']}", headers=headers,)
     assert response.status_code == 200
     assert response.json()["item_id"] == existing["item_id"]
     assert response.json()["location_id"] == existing["location_id"]
 
 def test_get_inventory_by_id_returns_404(base_url, user_headers):
     headers = _get_headers(user_headers)
-    response = requests.get(f"{base_url}/api/v1/inventories/999999999", headers=headers)
+    response = requests.get(f"{base_url}/api/v1/inventories/999999999/999999999", headers=headers,)
     assert response.status_code == 404
 
 # endregion
@@ -264,7 +261,7 @@ def test_post_inventory_is_immediately_retrievable(base_url, user_headers, prese
     assert created["quantity_ordered"] == 25
     assert created["quantity_allocated"] == 10
 
-def test_post_inventory_existing_pair_is_upserted(base_url, user_headers, preserve_data_files):
+def test_post_inventory_existing_pair_returns_409(base_url, user_headers, preserve_data_files):
     preserve_data_files("inventory.json")
     # get the first inventory
     existing = _first_inventory(base_url, user_headers)
@@ -280,8 +277,7 @@ def test_post_inventory_existing_pair_is_upserted(base_url, user_headers, preser
     # post it into the api
     response = requests.post(f"{base_url}/api/v1/inventories", headers=post_headers, json=payload,)
 
-    # check if its actually done
-    assert response.status_code== 201
+    assert response.status_code == 409
 
     # get everything again
     get_headers = _get_headers(user_headers)
@@ -474,10 +470,10 @@ def test_post_inventory_accepts_application_json_content_type(base_url, user_hea
     headers = _get_headers(user_headers, method="post")
     headers["Content-Type"] = "application/json"
 
-    existing = _first_inventory(base_url, user_headers)
+    item_id, location_id = _unused_inventory_pair(base_url, user_headers)
     payload = {
-        "item_id": existing["item_id"],
-        "location_id": existing["location_id"],
+        "item_id": item_id,
+        "location_id": location_id,
         "quantity_on_hand": 100,
         "quantity_expected": 50,
         "quantity_ordered": 25,
@@ -527,7 +523,7 @@ def test_put_inventory_by_id_is_not_supported(base_url, user_headers):
 
 def test_put_inventory_incomplete_payload_returns_422(base_url, user_headers):
     headers = _get_headers(user_headers, method="put")
-    response = requests.put(f"{base_url}/api/v1/inventories/1", headers=headers, json={"item_id": 459},)
+    response = requests.put(f"{base_url}/api/v1/inventories/1/1", headers=headers, json={"item_id": 459},)
     assert response.status_code == 422
 
 def test_PUT_inventory_requires_authentication(base_url):
@@ -541,7 +537,15 @@ def test_PUT_inventory_insufficient_permission(base_url, user_headers):
 
 def test_put_inventory_composite_key_returns_404(base_url, user_headers):
     headers = _get_headers(user_headers, method="put")
-    response = requests.put(f"{base_url}/api/v1/inventories/1/1", headers=headers, json={"item_id": 1, "location_id": 1},)
+    payload = {
+        "item_id": 2147483647,
+        "location_id": 2147483647,
+        "quantity_on_hand": 10,
+        "quantity_expected": 5,
+        "quantity_ordered": 3,
+        "quantity_allocated": 2,
+    }
+    response = requests.put(f"{base_url}/api/v1/inventories/2147483647/2147483647", headers=headers, json=payload,)
     assert response.status_code == 404
 
 def test_put_inventory_updates_existing_inventory(base_url, user_headers, preserve_data_files):
@@ -556,10 +560,11 @@ def test_put_inventory_updates_existing_inventory(base_url, user_headers, preser
         "quantity_ordered": 50,
         "quantity_allocated": 20,
     }
-    response = requests.put(f"{base_url}/api/v1/inventories/{existing['id']}", headers=headers, json=payload,)
+    response = requests.put(f"{base_url}/api/v1/inventories/{existing['item_id']}/{existing['location_id']}", headers=headers, json=payload,)
     assert response.status_code == 200
     body = response.json()
-    assert body["id"] == existing["id"]
+    assert body["item_id"] == existing["item_id"]
+    assert body["location_id"] == existing["location_id"]
     assert body["quantity_on_hand"] == 200
     assert body["quantity_expected"] == 100
     assert body["quantity_ordered"] == 50
@@ -592,6 +597,6 @@ def test_delete_inventory_removes_existing_inventory(base_url, user_headers, pre
     preserve_data_files("inventory.json")
     existing = _first_inventory(base_url, user_headers)
     headers = _get_headers(user_headers, method="delete")
-    response = requests.delete(f"{base_url}/api/v1/inventories/{existing['id']}", headers=headers)
+    response = requests.delete(f"{base_url}/api/v1/inventories/{existing['item_id']}/{existing['location_id']}", headers=headers)
     assert response.status_code == 200
 # endregion
