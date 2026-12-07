@@ -5,6 +5,7 @@ import pytest
 import requests
 
 from schemas import Inventory
+from tests.integration.conftest import base_url
 
 # region Shared helpers
 
@@ -99,33 +100,13 @@ def test_get_inventory_error_does_not_leak_internal_data(base_url):
     for leak in ("traceback", "exception", "stack", "internal", "sql", "file"," line"):
         assert leak not in text_lower
 
-# is to say these test i expect to fail since there is no documented for get inventories
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "Pagination is not currently documented for GET /inventories. "
-        "The OpenAPI definition does not declare page, limit, page_size, "
-        "cursor, or any other pagination parameters."
-    ),
-)
 def test_get_inventories_supports_pagination(base_url, user_headers):
     headers = _get_headers(user_headers)
-    response = requests.get(f"{base_url}/api/v1/inventories", headers=headers, params = {"page": 1, "limit": 2},)
-    if response.status_code >= 500:
-        pytest.fail(f"Unexpected server error: {response.status_code}")
+    response = requests.get(f"{base_url}/api/v1/inventories", headers=headers, params={"skip": 0, "limit": 2},)
     assert response.status_code == 200
     assert isinstance(response.json(), list)
     assert len(response.json()) <= 2
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError, 
-    reason=(
-        "Not currently documented for GET /inventories. The OpenAPI definition"
-        "does not declare any query parameters for filtering inventory rows."
-    ),
-)
 
 @pytest.mark.parametrize(
     "filter_type",
@@ -144,13 +125,9 @@ def test_get_inventories_supports_filtering(base_url, user_headers, filter_type)
     assert isinstance(body, list)
     assert all(row[filter_type] == existing[filter_type] for row in body)
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=("Not currently documented for GET /inventories. The OpenAPI definition does not declare a sorting parameter."),)
-
 def test_get_inventories_supports_sorting(base_url, user_headers):
     headers = _get_headers(user_headers)
-    response = requests.get(f"{base_url}/api/v1/inventories", headers=headers, params={"sort": "item_id", "order": "desc"},)
-    if response.status_code >= 500:
-        pytest.fail(f"Unexpected server error: {response.status_code}")
+    response = requests.get(f"{base_url}/api/v1/inventories", headers=headers, params={"sort_by": "item_id", "sort_order": "desc"},)
     assert response.status_code == 200
     ids = [row["item_id"] for row in response.json()]
     assert ids == sorted(ids, reverse=True)
@@ -164,15 +141,6 @@ def test_get_inventories_empty_result_returns_404(base_url, user_headers):
         pytest.fail(f"Unexpected server error: {response.status_code}")
     assert response.status_code == 404
     assert response.json() == []
-
-
-@pytest.mark.parametrize("params", [{"page": 1, "limit": 2}, {"sort": "item_id"}, {"item_id": 1}, {"unknown_parameter": "test"}, {"page": -1}],)
-def test_get_inventories_query_params_are_ignored(base_url, user_headers, params):
-    headers = _get_headers(user_headers)
-    baseline = requests.get(f"{base_url}/api/v1/inventories", headers=headers)
-    response = requests.get(f"{base_url}/api/v1/inventories", headers=headers, params=params)
-    assert response.status_code == 200
-    assert response.json() == baseline.json()
 
 
 def test_get_inventories_invalid_query_param_does_not_return_500(base_url, user_headers):
@@ -205,6 +173,18 @@ def test_GET_inventory_by_id_is_not_supported(base_url, user_headers):
     response = requests.get(f"{base_url}/api/v1/inventories/1",headers=headers)
     assert response.status_code == 404
 
+def test_get_inventory_by_id_returns_200(base_url, user_headers):
+    headers = _get_headers(user_headers)
+    existing = _first_inventory(base_url, user_headers)
+    response = requests.get(f"{base_url}/api/v1/inventories/{existing['id']}", headers=headers)
+    assert response.status_code == 200
+    assert response.json()["item_id"] == existing["item_id"]
+    assert response.json()["location_id"] == existing["location_id"]
+
+def test_get_inventory_by_id_returns_404(base_url, user_headers):
+    headers = _get_headers(user_headers)
+    response = requests.get(f"{base_url}/api/v1/inventories/999999999", headers=headers)
+    assert response.status_code == 404
 
 # endregion
 
@@ -229,7 +209,7 @@ def test_post_inventory_returns_201(base_url, user_headers, preserve_data_files)
     response = requests.post(f"{base_url}/api/v1/inventories", headers=headers, json=payload,)
     if response.status_code >= 500:
         pytest.fail(f"Unexpected server error: {response.status_code}")
-    # checking if the status is correct 
+    # checking if the status is correct
     assert response.status_code == 201
 
     has_location = bool(response.headers.get("Location"))
@@ -259,7 +239,7 @@ def test_post_inventory_is_immediately_retrievable(base_url, user_headers, prese
     create_response = requests.post(f"{base_url}/api/v1/inventories", headers=post_headers, json=payload,)
     assert create_response.status_code == 201
 
-    # this part is to retrieve that new made data 
+    # this part is to retrieve that new made data
     get_headers = _get_headers(user_headers)
     get_response = requests.get(f"{base_url}/api/v1/inventories", headers=get_headers)
     assert get_response.status_code == 200
@@ -449,7 +429,7 @@ def test_post_inventory_rejects_unexpected_fields(base_url, user_headers, preser
     }
     response = requests.post(f"{base_url}/api/v1/inventories", headers=headers, json=payload,)
     if response.status_code >= 500:
-        pytest.fail(f"Unexpected server error: {response.status_code}")    
+        pytest.fail(f"Unexpected server error: {response.status_code}")
     assert response.status_code in (400, 404, 422), ("Unexpected fields should be rejected, but API returned" f"{response.status_code}")
 
 
@@ -519,7 +499,7 @@ def test_post_inventory_requires_authentication(base_url):
             "item_id": 999993,
             "location_id": 999993,
             },)
-    # should return that the user isnt authenticated 
+    # should return that the user isnt authenticated
     assert response.status_code == 401
 
 def test_post_inventory_insufficient_permissions_returns_403(base_url, user_headers):
@@ -563,6 +543,27 @@ def test_put_inventory_composite_key_returns_404(base_url, user_headers):
     headers = _get_headers(user_headers, method="put")
     response = requests.put(f"{base_url}/api/v1/inventories/1/1", headers=headers, json={"item_id": 1, "location_id": 1},)
     assert response.status_code == 404
+
+def test_put_inventory_updates_existing_inventory(base_url, user_headers, preserve_data_files):
+    preserve_data_files("inventory.json")
+    existing = _first_inventory(base_url, user_headers)
+    headers = _get_headers(user_headers, method="put")
+    payload = {
+        "item_id": existing["item_id"],
+        "location_id": existing["location_id"],
+        "quantity_on_hand": 200,
+        "quantity_expected": 100,
+        "quantity_ordered": 50,
+        "quantity_allocated": 20,
+    }
+    response = requests.put(f"{base_url}/api/v1/inventories/{existing['id']}", headers=headers, json=payload,)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == existing["id"]
+    assert body["quantity_on_hand"] == 200
+    assert body["quantity_expected"] == 100
+    assert body["quantity_ordered"] == 50
+    assert body["quantity_allocated"] == 20
 # endregion
 
 
@@ -586,4 +587,11 @@ def test_delete_inventory_composite_key_returns_404(base_url, user_headers):
     headers = _get_headers(user_headers, method="delete")
     response = requests.delete(f"{base_url}/api/v1/inventories/1/1", headers=headers,)
     assert response.status_code == 404
+
+def test_delete_inventory_removes_existing_inventory(base_url, user_headers, preserve_data_files):
+    preserve_data_files("inventory.json")
+    existing = _first_inventory(base_url, user_headers)
+    headers = _get_headers(user_headers, method="delete")
+    response = requests.delete(f"{base_url}/api/v1/inventories/{existing['id']}", headers=headers)
+    assert response.status_code == 200
 # endregion

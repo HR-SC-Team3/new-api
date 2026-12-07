@@ -88,6 +88,7 @@ class ItemGroupInput(ItemGroupCreate):
 
 class Inventory(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+    id: PositiveInt32
     created_at: datetime | None = None
     updated_at: datetime | None = None
     item_id: PositiveInt

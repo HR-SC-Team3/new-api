@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status, Response
-from schema_validations import Inventory as InventorySchema
+from schema_validations import MAX_INT32, Inventory as InventorySchema
 from sqlalchemy.exc import IntegrityError
 
 from models import (
@@ -26,19 +26,20 @@ router = APIRouter(prefix="/api/v1/inventories", tags=["inventories"], dependenc
 
 def parse_id(id: str) -> int:
     try:
-        Inventory_id = int(id)
-        if Inventory_id <= 0:
-            raise HTTPException(
-                status_code=400,
-                detail="Invalid inventory ID"
-            )
-    except (ValueError, TypeError):
+        inventory_id = int(id)
+    except ValueError:
         raise HTTPException(
             status_code=400,
-            detail="Invalid inventory ID")
+            detail="Invalid inventory ID"
+        ) from None
 
+    if not 1 <= inventory_id <= MAX_INT32:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid inventory ID"
+        )
 
-    return Inventory_id
+    return inventory_id
 
 def check_foreign_key(session, data):
     foreign_keys = {
@@ -139,7 +140,7 @@ def create_inventory(data: InventoryInput, response: Response):
             session.rollback()
             raise HTTPException(
             status_code=409,
-            detail=f"Inventory already exists",)
+            detail=f"Could not create inventory because of a database constraint",)
 
         response.headers["Location"] = (
             f"/api/v1/inventories/{inventory.id}"
