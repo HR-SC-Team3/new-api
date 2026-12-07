@@ -830,19 +830,37 @@ paths:
             tags:
                 - suppliers
             summary: Create a supplier
+            description: >-
+                The server always generates the id. An id in the body is ignored.
+                Returns 409 when the code is already in use (v1 ticket 107).
             requestBody:
                 required: true
                 content:
                     application/json:
                         schema:
-                            $ref: "#/components/schemas/SupplierInput"
+                            $ref: "#/components/schemas/SupplierCreate"
             responses:
                 "201":
                     description: Created
+                    headers:
+                        Location:
+                            schema:
+                                type: string
+                            description: Path of the new supplier, /api/v1/suppliers/{id}.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Supplier"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
     /suppliers/{id}:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -861,10 +879,18 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
         put:
             tags:
                 - suppliers
             summary: Replace a supplier
+            description: >-
+                An id in the body must match the id in the path. An omitted optional
+                field is cleared. Returns 409 when the code is used by another supplier
+                (v1 ticket 107).
             requestBody:
                 required: true
                 content:
@@ -874,14 +900,30 @@ paths:
             responses:
                 "200":
                     description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Supplier"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
         delete:
             tags:
                 - suppliers
             summary: Delete a supplier
+            description: >-
+                Returns 409 while any item still references the supplier.
             responses:
                 "200":
                     description: OK
@@ -889,6 +931,12 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
     /suppliers/{id}/items:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -898,8 +946,8 @@ paths:
                 - items
             summary: List items sourced from this supplier
             description: >-
-                Unlike the item_lines/item_groups/item_types variants, this returns full
-                Item objects rather than bare ids.
+                Returns full item objects, ordered by id. An unknown supplier gives 404
+                (v1 ticket 105).
             responses:
                 "200":
                     description: OK
@@ -913,6 +961,10 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
     /orders:
         get:
             tags:
@@ -1802,53 +1854,104 @@ components:
                     type: string
                 address:
                     type: string
+                    nullable: true
                 city:
                     type: string
+                    nullable: true
                 zip_code:
                     type: string
+                    nullable: true
                 province:
                     type: string
+                    nullable: true
                 country:
                     type: string
+                    nullable: true
                 contact_name:
                     type: string
+                    nullable: true
                 phone_number:
                     type: string
+                    nullable: true
                 reference:
                     type: string
+                    nullable: true
                 created_at:
                     type: string
                     format: date-time
                 updated_at:
                     type: string
                     format: date-time
-        SupplierInput:
+        SupplierCreate:
             type: object
             properties:
-                id:
-                    type: integer
                 code:
                     type: string
                 name:
                     type: string
                 address:
                     type: string
+                    nullable: true
                 city:
                     type: string
+                    nullable: true
                 zip_code:
                     type: string
+                    nullable: true
                 province:
                     type: string
+                    nullable: true
                 country:
                     type: string
+                    nullable: true
                 contact_name:
                     type: string
+                    nullable: true
                 phone_number:
                     type: string
+                    nullable: true
                 reference:
                     type: string
+                    nullable: true
             required:
-                - id
+                - code
+                - name
+        SupplierInput:
+            type: object
+            properties:
+                id:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                code:
+                    type: string
+                name:
+                    type: string
+                address:
+                    type: string
+                    nullable: true
+                city:
+                    type: string
+                    nullable: true
+                zip_code:
+                    type: string
+                    nullable: true
+                province:
+                    type: string
+                    nullable: true
+                country:
+                    type: string
+                    nullable: true
+                contact_name:
+                    type: string
+                    nullable: true
+                phone_number:
+                    type: string
+                    nullable: true
+                reference:
+                    type: string
+                    nullable: true
+            required:
                 - code
                 - name
         Client:
