@@ -234,6 +234,8 @@ paths:
             tags:
                 - items
             summary: Create an item with a server-generated id
+            description: >-
+                The server always generates the id. An id in the body is ignored.
             requestBody:
                 required: true
                 content:
@@ -507,19 +509,34 @@ paths:
             tags:
                 - item_groups
             summary: Create an item group
+            description: >-
+                The server always generates the id. An id in the body is ignored.
             requestBody:
                 required: true
                 content:
                     application/json:
                         schema:
-                            $ref: "#/components/schemas/TaxonomyEntryInput"
+                            $ref: "#/components/schemas/ItemGroupCreate"
             responses:
                 "201":
                     description: Created
+                    headers:
+                        Location:
+                            schema:
+                                type: string
+                            description: Path of the new item group, /api/v1/item_groups/{id}.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/TaxonomyEntry"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
     /item_groups/{id}:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -538,27 +555,49 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
         put:
             tags:
                 - item_groups
             summary: Replace an item group
+            description: >-
+                An id in the body must match the id in the path. An omitted description is cleared.
             requestBody:
                 required: true
                 content:
                     application/json:
                         schema:
-                            $ref: "#/components/schemas/TaxonomyEntryInput"
+                            $ref: "#/components/schemas/ItemGroupInput"
             responses:
                 "200":
                     description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/TaxonomyEntry"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
         delete:
             tags:
                 - item_groups
             summary: Delete an item group
+            description: >-
+                Returns 409 while any item still references the group (v1 ticket 118).
             responses:
                 "200":
                     description: OK
@@ -566,6 +605,12 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
     /item_groups/{id}/items:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -573,7 +618,9 @@ paths:
             tags:
                 - item_groups
                 - items
-            summary: List item ids belonging to this item group
+            summary: List the items in this item group
+            description: >-
+                Returns full item objects, ordered by id (v1 ticket 115).
             responses:
                 "200":
                     description: OK
@@ -582,11 +629,15 @@ paths:
                             schema:
                                 type: array
                                 items:
-                                    type: integer
+                                    $ref: "#/components/schemas/Item"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
     /item_types:
         get:
             tags:
@@ -1476,8 +1527,8 @@ components:
             description: The resource does not exist.
         Conflict:
             description: >-
-                Duplicate id, or a database constraint such as a delete of a row
-                that is still referenced.
+                A database constraint, such as a delete of a row that is still
+                referenced.
         UnsupportedMediaType:
             description: Content-Type of a POST or PUT body is not application/json.
         ValidationError:
@@ -1589,12 +1640,37 @@ components:
                     type: string
                 description:
                     type: string
+                    nullable: true
                 created_at:
                     type: string
                     format: date-time
                 updated_at:
                     type: string
                     format: date-time
+        ItemGroupCreate:
+            type: object
+            properties:
+                name:
+                    type: string
+                description:
+                    type: string
+                    nullable: true
+            required:
+                - name
+        ItemGroupInput:
+            type: object
+            properties:
+                id:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                name:
+                    type: string
+                description:
+                    type: string
+                    nullable: true
+            required:
+                - name
         TaxonomyEntryInput:
             type: object
             properties:
@@ -1653,8 +1729,8 @@ components:
                     type: string
                     format: date-time
         ItemCreate:
-            type: object
             description: The server generates the item id; any supplied id is ignored.
+            type: object
             properties:
                 code:
                     type: string
@@ -1707,63 +1783,16 @@ components:
             required:
                 - code
         ItemInput:
-            type: object
-            properties:
-                id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                code:
-                    type: string
-                description:
-                    type: string
-                barcode:
-                    type: string
-                model_number:
-                    type: string
-                commodity_code:
-                    type: integer
-                    minimum: -2147483648
-                    maximum: 2147483647
-                unit_weight:
-                    type: number
-                    minimum: 0
-                    maximum: 99999.999
-                item_line_id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                item_group_id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                item_type_id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                min_purchase_qty:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                case_size:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                packaging_type:
-                    type: string
-                order_multiple:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                supplier_id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                supplier_sku:
-                    type: string
-            required:
-                - id
-                - code
+            allOf:
+                - $ref: "#/components/schemas/ItemCreate"
+                - type: object
+                  properties:
+                      id:
+                          type: integer
+                          minimum: 1
+                          maximum: 2147483647
+                  required:
+                      - id
         Inventory:
             type: object
             description: Keyed on the composite (item_id, location_id), not a surrogate id.
