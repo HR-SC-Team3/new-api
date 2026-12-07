@@ -2078,32 +2078,24 @@ components:
                 order_date:
                     type: string
                     format: date-time
-                    nullable: true
                 request_date:
                     type: string
                     format: date-time
-                    nullable: true
                 reference:
                     type: string
-                    nullable: true
                 customer_po_number:
                     type: string
-                    nullable: true
                 order_status:
                     type: string
-                    nullable: true
                 shipping_notes:
                     type: string
                     nullable: true
                 warehouse_id:
                     type: integer
-                    nullable: true
                 ship_to_client_id:
                     type: integer
-                    nullable: true
                 bill_to_client_id:
                     type: integer
-                    nullable: true
                 items:
                     type: array
                     nullable: true
@@ -2111,6 +2103,14 @@ components:
                         $ref: "#/components/schemas/OrderLineItemInput"
             required:
                 - client_id
+                - order_date
+                - request_date
+                - reference
+                - customer_po_number
+                - order_status
+                - warehouse_id
+                - ship_to_client_id
+                - bill_to_client_id
         OrderInput:
             type: object
             properties:
@@ -2125,32 +2125,24 @@ components:
                 order_date:
                     type: string
                     format: date-time
-                    nullable: true
                 request_date:
                     type: string
                     format: date-time
-                    nullable: true
                 reference:
                     type: string
-                    nullable: true
                 customer_po_number:
                     type: string
-                    nullable: true
                 order_status:
                     type: string
-                    nullable: true
                 shipping_notes:
                     type: string
                     nullable: true
                 warehouse_id:
                     type: integer
-                    nullable: true
                 ship_to_client_id:
                     type: integer
-                    nullable: true
                 bill_to_client_id:
                     type: integer
-                    nullable: true
                 items:
                     type: array
                     nullable: true
@@ -2160,6 +2152,14 @@ components:
             required:
                 - id
                 - client_id
+                - order_date
+                - request_date
+                - reference
+                - customer_po_number
+                - order_status
+                - warehouse_id
+                - ship_to_client_id
+                - bill_to_client_id
         ShipmentLineItem:
             type: object
             properties:

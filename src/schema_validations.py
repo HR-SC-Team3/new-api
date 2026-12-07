@@ -132,15 +132,15 @@ class OrderLineItemInput(BaseModel):
 
 class OrderCreate(BaseModel):
     client_id: PositiveInt32
-    order_date: datetime | None = None
-    request_date: datetime | None = None
-    reference: str | None = None
-    customer_po_number: str | None = None
-    order_status: str | None = None
+    order_date: datetime
+    request_date: datetime
+    reference: str
+    customer_po_number: str
+    order_status: str
     shipping_notes: str | None = None
-    warehouse_id: PositiveInt32 | None = None
-    ship_to_client_id: PositiveInt32 | None = None
-    bill_to_client_id: PositiveInt32 | None = None
+    warehouse_id: PositiveInt32
+    ship_to_client_id: PositiveInt32
+    bill_to_client_id: PositiveInt32
     items: list[OrderLineItemInput] | None = None
 
 

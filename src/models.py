@@ -37,8 +37,8 @@ class Timestamps:
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
 
-# Nullability follows api-doc.yml: fields that the *Input schema does not require
-# are nullable, so a create request with only the required fields is accepted.
+# Some database columns remain nullable even when request schemas require them;
+# request validation enforces the API contract before persistence.
 
 
 class Warehouse(Timestamps, Base):

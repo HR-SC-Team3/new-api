@@ -186,6 +186,16 @@ def test_create_order_returns_location_and_generated_id(api_client):
     assert session.item_queries == 1
 
 
+def test_create_order_rejects_minimal_body(api_client):
+    client, session = api_client
+
+    response = client.post("/api/v1/orders", json={"client_id": 1})
+
+    assert response.status_code == 422
+    assert session.added == []
+    assert session.commit_calls == 0
+
+
 @pytest.mark.parametrize(
     ("field", "message"),
     [
@@ -275,7 +285,7 @@ def test_update_order_rejects_body_id_mismatch(api_client):
 
     response = client.put(
         "/api/v1/orders/1",
-        json={"id": 2, "client_id": 1},
+        json=_payload(id=2),
     )
 
     assert response.status_code == 422
@@ -288,7 +298,7 @@ def test_update_missing_order_uses_one_lookup(api_client):
 
     response = client.put(
         "/api/v1/orders/999",
-        json={"id": 999, "client_id": 1},
+        json=_payload(id=999),
     )
 
     assert response.status_code == 404
