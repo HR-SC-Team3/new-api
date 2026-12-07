@@ -21,11 +21,11 @@ from routers.common import (
     parse_id,
 )
 from schema_validations import (
+    Inventory as InventorySchema,
+    InventoryTotals,
     Item as ItemSchema,
     ItemCreate,
     ItemInput,
-    Inventory as InventorySchema,
-    InventoryTotals,
 )
 
 router = APIRouter(
