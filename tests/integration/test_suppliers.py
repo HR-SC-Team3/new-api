@@ -143,9 +143,19 @@ def test_get_suppliers_returns_200_with_valid_response(
 
 
 def test_response_body_matches_documented_schema(
-    base_url, user_headers, created_supplier
+    base_url, user_headers, created_supplier, cleanup_suppliers
 ):
     """Field names, types and flat nesting must match `Supplier`."""
+    # A supplier with only the required fields has null optional fields.
+    minimal = _post_supplier(
+        base_url,
+        _get_headers(user_headers, method="post"),
+        cleanup_suppliers,
+        json={"code": _unique_code(), "name": "Minimal Co"},
+    )
+    assert minimal.status_code == 201
+    assert minimal.json()["city"] is None
+
     headers = user_headers(resource="suppliers", method="get", allowed=True)
     response = requests.get(_url(base_url), headers=headers)
 

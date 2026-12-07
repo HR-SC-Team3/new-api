@@ -1923,6 +1923,8 @@ components:
                     type: integer
                     minimum: 1
                     maximum: 2147483647
+                    nullable: true
+                    description: Optional. A null id counts as omitted.
                 code:
                     type: string
                 name:
