@@ -407,19 +407,34 @@ paths:
             tags:
                 - item_lines
             summary: Create an item line
+            description: >-
+                The server always generates the id. An id in the body is ignored.
             requestBody:
                 required: true
                 content:
                     application/json:
                         schema:
-                            $ref: "#/components/schemas/TaxonomyEntryInput"
+                            $ref: "#/components/schemas/ItemLineCreate"
             responses:
                 "201":
                     description: Created
+                    headers:
+                        Location:
+                            schema:
+                                type: string
+                            description: Path of the new item line, /api/v1/item_lines/{id}.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/TaxonomyEntry"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
     /item_lines/{id}:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -438,27 +453,49 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
         put:
             tags:
                 - item_lines
             summary: Replace an item line
+            description: >-
+                An id in the body must match the id in the path. An omitted description is cleared.
             requestBody:
                 required: true
                 content:
                     application/json:
                         schema:
-                            $ref: "#/components/schemas/TaxonomyEntryInput"
+                            $ref: "#/components/schemas/ItemLineInput"
             responses:
                 "200":
                     description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/TaxonomyEntry"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
         delete:
             tags:
                 - item_lines
             summary: Delete an item line
+            description: >-
+                Returns 409 while any item still references the group (v1 ticket 118).
             responses:
                 "200":
                     description: OK
@@ -466,6 +503,12 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
     /item_lines/{id}/items:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -473,7 +516,9 @@ paths:
             tags:
                 - item_lines
                 - items
-            summary: List item ids belonging to this item line
+            summary: List the items in this item group
+            description: >-
+                Returns full item objects, ordered by id (v1 ticket 115).
             responses:
                 "200":
                     description: OK
@@ -482,11 +527,15 @@ paths:
                             schema:
                                 type: array
                                 items:
-                                    type: integer
+                                    $ref: "#/components/schemas/Item"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
     /item_groups:
         get:
             tags:
@@ -1605,6 +1654,30 @@ components:
             required:
                 - name
         ItemGroupInput:
+            type: object
+            properties:
+                id:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                name:
+                    type: string
+                description:
+                    type: string
+                    nullable: true
+            required:
+                - name
+        ItemLineCreate:
+            type: object
+            properties:
+                name:
+                    type: string
+                description:
+                    type: string
+                    nullable: true
+            required:
+                - name
+        ItemLineInput:
             type: object
             properties:
                 id:
