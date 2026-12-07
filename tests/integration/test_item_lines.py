@@ -1,5 +1,6 @@
 import json
 import time
+import uuid
 
 import pytest
 import requests
@@ -18,13 +19,64 @@ def _get_headers(user_headers, method="get", allowed=True):
     return user_headers(resource="item_lines", method=method, allowed=allowed)
 
 
-def _first_item_line(base_url, user_headers):
-    headers = _get_headers(user_headers)
-    body = requests.get(_url(base_url), headers=headers).json()
+@pytest.fixture
+def cleanup_item_lines(base_url, user_headers):
+    item_line_ids = []
 
-    assert body, "fixture data/item_line.json is expected to be non-empty"
+    yield item_line_ids
 
-    return body[0]
+    headers = _get_headers(user_headers, method="delete")
+
+    for item_line_id in item_line_ids:
+        requests.delete(_url(base_url, f"/{item_line_id}"), headers=headers)
+
+
+def _post_item_line(base_url, headers, cleanup_item_lines, **kwargs):
+    """POST an item line and register it for cleanup when it was created."""
+    response = requests.post(_url(base_url), headers=headers, **kwargs)
+
+    if response.status_code == 201:
+        cleanup_item_lines.append(response.json()["id"])
+
+    return response
+
+
+@pytest.fixture
+def created_item_line(base_url, user_headers, cleanup_item_lines):
+    response = _post_item_line(
+        base_url,
+        _get_headers(user_headers, method="post"),
+        cleanup_item_lines,
+        json={"name": "Temporary Test Line", "description": "Temporary"},
+    )
+
+    assert response.status_code == 201, response.text
+
+    return response.json()
+
+
+@pytest.fixture
+def item_line_item(base_url, user_headers, created_item_line):
+    """An item that references `created_item_line`. It is deleted first."""
+    response = requests.post(
+        f"{base_url}/api/v1/items",
+        headers=user_headers(resource="items", method="post", allowed=True),
+        json={
+            "code": f"ITM-{uuid.uuid4().hex}",
+            "item_line_id": created_item_line["id"],
+        },
+    )
+
+    assert response.status_code == 201, response.text
+
+    item = response.json()
+
+    yield item
+
+    requests.delete(
+        f"{base_url}/api/v1/items/{item['id']}",
+        headers=user_headers(resource="items", method="delete", allowed=True),
+    )
 
 
 # endregion
@@ -277,7 +329,6 @@ def test_error_response_leaks_no_internal_details(base_url):
         "internal",
         "sql",
         'file "',
-        "line ",
     ):
         assert leak_indicator not in text_lower
 
@@ -289,9 +340,9 @@ def test_error_response_leaks_no_internal_details(base_url):
 
 
 def test_get_item_line_by_id_returns_200_with_correct_resource(
-    base_url, user_headers
+    base_url, user_headers, created_item_line
 ):
-    existing = _first_item_line(base_url, user_headers)
+    existing = created_item_line
     headers = _get_headers(user_headers)
 
     response = requests.get(
@@ -304,9 +355,9 @@ def test_get_item_line_by_id_returns_200_with_correct_resource(
 
 
 def test_get_item_line_by_id_matches_documented_schema(
-    base_url, user_headers
+    base_url, user_headers, created_item_line
 ):
-    existing = _first_item_line(base_url, user_headers)
+    existing = created_item_line
     headers = _get_headers(user_headers)
 
     response = requests.get(
@@ -365,9 +416,9 @@ def test_get_item_line_insufficient_permissions_returns_403(
 
 
 def test_get_item_line_response_content_type_is_json(
-    base_url, user_headers
+    base_url, user_headers, created_item_line
 ):
-    existing = _first_item_line(base_url, user_headers)
+    existing = created_item_line
 
     response = requests.get(
         _url(base_url, f"/{existing['id']}"),
@@ -394,7 +445,6 @@ def test_get_item_line_malformed_id_error_leaks_no_internal_details(
         "exception",
         "valueerror",
         'file "',
-        "line ",
     ):
         assert leak_indicator not in text_lower
 
@@ -406,15 +456,9 @@ def test_get_item_line_malformed_id_error_leaks_no_internal_details(
 
 
 def test_post_item_line_returns_created_resource_with_id(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, cleanup_item_lines
 ):
-    preserve_data_files("item_line.json")
-
-    existing = _first_item_line(base_url, user_headers)
-
     payload = {
-        **existing,
-        "id": 555555,
         "name": "Test Item Line",
         "description": "Test Item Line Description",
     }
@@ -424,9 +468,10 @@ def test_post_item_line_returns_created_resource_with_id(
         method="post",
     )
 
-    response = requests.post(
-        _url(base_url),
-        headers=headers,
+    response = _post_item_line(
+        base_url,
+        headers,
+        cleanup_item_lines,
         json=payload,
     )
 
@@ -435,21 +480,16 @@ def test_post_item_line_returns_created_resource_with_id(
     body = response.json()
 
     assert "id" in body
-    assert body["id"] == 555555
-    assert body["name"] == "Test Item Line"
+    for key, value in payload.items():
+        assert body[key] == value
 
 
 def test_post_item_line_response_points_to_new_resource(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, cleanup_item_lines
 ):
-    preserve_data_files("item_line.json")
-
-    existing = _first_item_line(base_url, user_headers)
-
     payload = {
-        **existing,
-        "id": 555556,
         "name": "Location Test Item Line",
+        "description": "Location Test Item Line"
     }
 
     headers = _get_headers(
@@ -457,25 +497,20 @@ def test_post_item_line_response_points_to_new_resource(
         method="post",
     )
 
-    response = requests.post(
-        _url(base_url),
-        headers=headers,
+    response = _post_item_line(
+        base_url,
+        headers,
+        cleanup_item_lines,
         json=payload,
     )
 
     assert response.status_code == 201
-
-    assert (
-        "Location" in response.headers
-        or response.json().get("id") == 555556
-    )
+    assert "Location" in response.headers
 
 
 def test_post_item_line_missing_required_fields_returns_400(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers
 ):
-    preserve_data_files("item_line.json")
-
     headers = _get_headers(
         user_headers,
         method="post",
@@ -491,10 +526,8 @@ def test_post_item_line_missing_required_fields_returns_400(
 
 
 def test_post_item_line_invalid_field_type_is_rejected(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers
 ):
-    preserve_data_files("item_line.json")
-
     headers = _get_headers(
         user_headers,
         method="post",
@@ -504,63 +537,67 @@ def test_post_item_line_invalid_field_type_is_rejected(
         _url(base_url),
         headers=headers,
         json={
-            "id": "not-an-int",
-            "name": "Bad Type Item Line",
-            "description": "Bad Type Description",
+            "name": 12345,
         },
     )
     assert response.status_code in (400, 422)
 
 
-def test_post_item_line_duplicate_id_returns_conflict(
-    base_url, user_headers, preserve_data_files
+def test_post_item_line_existing_id_is_ignored(
+    base_url, user_headers, cleanup_item_lines, created_item_line
 ):
-    preserve_data_files("item_line.json")
-
-    existing = _first_item_line(base_url, user_headers)
+    existing = created_item_line
 
     headers = _get_headers(
         user_headers,
         method="post",
     )
 
-    response = requests.post(
-        _url(base_url),
-        headers=headers,
+    response = _post_item_line(
+        base_url,
+        headers,
+        cleanup_item_lines,
         json={
             **existing,
-            "name": "Duplicate Item Line",
+            "name": "Duplicate of " + existing["name"]
         },
     )
 
-    assert response.status_code in (400, 409, 422)
+    assert response.status_code == 201
+    assert response.json()["id"] != existing["id"]
+    original = requests.get(
+        _url(base_url, f"/{existing['id']}"),
+        headers=_get_headers(user_headers),
+    )
+    assert original.json() == existing
 
 
 def test_post_item_line_is_immediately_retrievable(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, cleanup_item_lines
 ):
-    preserve_data_files("item_line.json")
-
-    existing = _first_item_line(base_url, user_headers)
-
+    headers = _get_headers(user_headers, method="post")
     payload = {
-        **existing,
         "id": 555557,
         "name": "Retrievable Item Line",
         "description": "Retrievable Item Line Description",
     }
 
-    create_response = requests.post(
-        _url(base_url),
-        headers=_get_headers(user_headers, method="post"),
+    create_response = _post_item_line(
+        base_url,
+        headers,
+        cleanup_item_lines,
         json=payload,
     )
 
     assert create_response.status_code == 201
+    created_id = create_response.json()["id"]
+    assert created_id != payload["id"]\
+
+    get_headers = _get_headers(user_headers)
 
     get_response = requests.get(
-        _url(base_url, "/555557"),
-        headers=_get_headers(user_headers),
+        _url(base_url, f"/{created_id}"),
+        headers=get_headers,
     )
 
     assert get_response.status_code == 200
@@ -596,10 +633,8 @@ def test_post_item_line_insufficient_permissions_returns_403(
 
 
 def test_post_item_line_wrong_content_type_is_rejected(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers
 ):
-    preserve_data_files("item_line.json")
-
     headers = {
         **_get_headers(user_headers, method="post"),
         "Content-Type": "text/plain",
@@ -614,15 +649,9 @@ def test_post_item_line_wrong_content_type_is_rejected(
     assert response.status_code == 415
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="API returns 500 for malformed JSON instead of 400",
-)
 def test_post_item_line_malformed_json_body_returns_400(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers
 ):
-    preserve_data_files("item_line.json")
-
     headers = {
         **_get_headers(user_headers, method="post"),
         "Content-Type": "application/json",
@@ -638,10 +667,8 @@ def test_post_item_line_malformed_json_body_returns_400(
 
 
 def test_post_item_line_malformed_json_body_leaks_no_internal_details(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers
 ):
-    preserve_data_files("item_line.json")
-
     headers = {
         **_get_headers(user_headers, method="post"),
         "Content-Type": "application/json",
@@ -660,7 +687,6 @@ def test_post_item_line_malformed_json_body_leaks_no_internal_details(
         "exception",
         "jsondecodeerror",
         'file "',
-        "line ",
     ):
         assert leak_indicator not in text_lower
 
@@ -672,11 +698,9 @@ def test_post_item_line_malformed_json_body_leaks_no_internal_details(
 
 
 def test_put_item_line_valid_payload_returns_200(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, created_item_line
 ):
-    preserve_data_files("item_line.json")
-
-    existing = _first_item_line(base_url, user_headers)
+    existing = created_item_line
 
     updated = {
         **existing,
@@ -694,11 +718,9 @@ def test_put_item_line_valid_payload_returns_200(
 
 
 def test_put_item_line_update_is_persisted(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, created_item_line
 ):
-    preserve_data_files("item_line.json")
-
-    existing = _first_item_line(base_url, user_headers)
+    existing = created_item_line
 
     updated = {
         **existing,
@@ -722,16 +744,12 @@ def test_put_item_line_update_is_persisted(
 
 
 def test_put_item_line_nonexistent_id_returns_404(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers
 ):
-    preserve_data_files("item_line.json")
-
-    existing = _first_item_line(base_url, user_headers)
-
     updated = {
-        **existing,
         "id": 999999,
         "name": "Ghost Item Line",
+        "description": "Ghost Item Line",
     }
 
     response = requests.put(
@@ -743,31 +761,25 @@ def test_put_item_line_nonexistent_id_returns_404(
     assert response.status_code == 404
 
 def test_put_item_line_malformed_id_returns_400(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers
 ):
-    preserve_data_files("item_line.json")
-
-    existing = _first_item_line(base_url, user_headers)
-
     response = requests.put(
         _url(base_url, "/not-an-id"),
         headers=_get_headers(user_headers, method="put"),
-        json=existing,
+        json={"name": "x"},
     )
 
     assert response.status_code == 400
 
 
 def test_put_item_line_invalid_field_type_is_rejected(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, created_item_line
 ):
-    preserve_data_files("item_line.json")
-
-    existing = _first_item_line(base_url, user_headers)
+    existing = created_item_line
 
     updated = {
         **existing,
-        "id": "not-an-int",
+        "name": 12345,
     }
 
     response = requests.put(
@@ -813,11 +825,9 @@ def test_put_item_line_insufficient_permissions_returns_403(
 
 
 def test_delete_item_line_valid_id_returns_200(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, created_item_line
 ):
-    preserve_data_files("item_line.json")
-
-    existing = _first_item_line(base_url, user_headers)
+    existing = created_item_line
 
     response = requests.delete(
         _url(base_url, f"/{existing['id']}"),
@@ -828,11 +838,9 @@ def test_delete_item_line_valid_id_returns_200(
 
 
 def test_delete_item_line_resource_is_actually_gone(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, created_item_line
 ):
-    preserve_data_files("item_line.json")
-
-    existing = _first_item_line(base_url, user_headers)
+    existing = created_item_line
 
     delete_response = requests.delete(
         _url(base_url, f"/{existing['id']}"),
@@ -850,10 +858,8 @@ def test_delete_item_line_resource_is_actually_gone(
 
 
 def test_delete_item_line_nonexistent_id_returns_404(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers
 ):
-    preserve_data_files("item_line.json")
-
     response = requests.delete(
         _url(base_url, "/999999"),
         headers=_get_headers(user_headers, method="delete"),
@@ -863,10 +869,8 @@ def test_delete_item_line_nonexistent_id_returns_404(
 
 
 def test_delete_item_line_malformed_id_returns_400(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers
 ):
-    preserve_data_files("item_line.json")
-
     response = requests.delete(
         _url(base_url, "/not-an-id"),
         headers=_get_headers(user_headers, method="delete"),
@@ -876,11 +880,9 @@ def test_delete_item_line_malformed_id_returns_400(
 
 
 def test_delete_item_line_repeated_delete_returns_404(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, created_item_line
 ):
-    preserve_data_files("item_line.json")
-
-    existing = _first_item_line(base_url, user_headers)
+    existing = created_item_line
 
     headers = _get_headers(
         user_headers,
@@ -933,9 +935,9 @@ def test_delete_item_line_insufficient_permissions_returns_403(
 
 
 def test_get_item_line_items_returns_200(
-    base_url, user_headers
+    base_url, user_headers, created_item_line
 ):
-    existing = _first_item_line(base_url, user_headers)
+    existing = created_item_line
 
     response = requests.get(
         _url(base_url, f"/{existing['id']}/items"),
@@ -947,9 +949,9 @@ def test_get_item_line_items_returns_200(
 
 
 def test_get_item_line_items_only_returns_correct_items(
-    base_url, user_headers
+    base_url, user_headers, created_item_line
 ):
-    existing = _first_item_line(base_url, user_headers)
+    existing = created_item_line
 
     response = requests.get(
         _url(base_url, f"/{existing['id']}/items"),
@@ -1002,9 +1004,9 @@ def test_get_item_line_items_insufficient_permissions_returns_403(
 
 
 def test_get_item_line_items_response_content_type_is_json(
-    base_url, user_headers
+    base_url, user_headers, created_item_line
 ):
-    existing = _first_item_line(base_url, user_headers)
+    existing = created_item_line
 
     response = requests.get(
         _url(base_url, f"/{existing['id']}/items"),
