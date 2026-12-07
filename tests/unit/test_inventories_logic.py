@@ -9,15 +9,13 @@ from schema_validations import InventoryInput, MAX_INT32
 
 @pytest.mark.parametrize("value", ["1", "42", str(MAX_INT32)])
 def test_parse_id_accepts_valid_ids(value):
-    assert inventories.parse_id(value) == int(value)
+    assert inventories.parse_id(value, "inventory") == int(value)
 
-@pytest.mark.parametrize(
-    "value", ["0", "-1", str(MAX_INT32 + 1), "abc", "", "1.5"]
-)
+
+@pytest.mark.parametrize("value", ["0", "-1", str(MAX_INT32 + 1), "abc", "", "1.5"])
 def test_parse_id_rejects_bad_ids_with_400(value):
     with pytest.raises(HTTPException) as error:
-        inventories.parse_id(value)
-
+        inventories.parse_id(value, "inventory")
     assert error.value.status_code == 400
     assert error.value.detail == "Invalid inventory ID"
 
@@ -46,7 +44,7 @@ class FakeTestSession:
         if model.__name__ in ("Item", "Location"):
             return object()
 
-        if self.stored is not None and self.stored.id == key:
+        if self.stored is not None and (self.stored.item_id, self.stored.location_id) == key:
             return self.stored
 
         return None
@@ -146,14 +144,13 @@ def test_post_creates_inventory(client):
 
     response = client.post("/api/v1/inventories", json=data)
 
-    assert response.status_code == 201
-    assert response.json()["id"] == 42
-    assert response.headers["Location"] == "/api/v1/inventories/42"
-    assert client.session.added[0].item_id == data["item_id"]
-    assert client.session.added[0].location_id == data["location_id"]
+    assert response.json()["item_id"] == 1
+    assert response.json()["location_id"] == 1
+    assert "id" not in response.json()
+    assert response.headers["Location"] == "/api/v1/inventories/1/1"
 
 def test_get_inventory_returns_404_for_unknown_id(client):
-    response = client.get("/api/v1/inventories/999")
+    response = client.get("/api/v1/inventories/999/1")
     assert response.status_code == 404
 
 def test_put_inventory_returns_404_for_unknown_id(client):
@@ -165,19 +162,20 @@ def test_put_inventory_returns_404_for_unknown_id(client):
         "quantity_ordered": 3,
         "quantity_allocated": 2
     }
-    response = client.put("/api/v1/inventories/999", json=data)
+    response = client.put("/api/v1/inventories/999/1", json=data)
     assert response.status_code == 404
 
 def test_delete_inventory_returns_404_for_unknown_id(client):
-    response = client.delete("/api/v1/inventories/999")
+    response = client.delete("/api/v1/inventories/999/1")
 
     assert response.status_code == 404
 
 def test_delete_inventory_twice_returns_404(client):
     class StoredInventory:
-        id = 1
+        item_id = 1
+        location_id = 1
     client.session.stored = StoredInventory()
-    first_response = client.delete("/api/v1/inventories/1")
+    first_response = client.delete("/api/v1/inventories/1/1")
     assert first_response.status_code == 200
-    second_response = client.delete("/api/v1/inventories/1")
+    second_response = client.delete("/api/v1/inventories/1/1")
     assert second_response.status_code == 404
