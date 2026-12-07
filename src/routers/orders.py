@@ -1,6 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, HTTPException, Response, status
 from fastapi.exceptions import RequestValidationError
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from db import get_session_factory
@@ -12,6 +11,11 @@ from models import (
     Shipment,
     Warehouse,
 )
+from routers.common import (
+    conflict_on_integrity_error,
+    get_or_404,
+    parse_id,
+)
 from schema_validations import (
     Order as OrderSchema,
     OrderCreate,
@@ -20,40 +24,7 @@ from schema_validations import (
     OrderLineItemInput,
 )
 
-MAX_ORDER_ID = 2_147_483_647
-
-
-def require_json_content_type(request: Request) -> None:
-    if request.method not in ("POST", "PUT"):
-        return
-
-    content_type = request.headers.get("content-type", "")
-    content_type = content_type.split(";")[0].strip().lower()
-
-    if content_type != "application/json":
-        raise HTTPException(
-            status_code=415,
-            detail="Content-Type must be application/json",
-        )
-
-
-router = APIRouter(
-    prefix="/api/v1/orders",
-    tags=["orders"],
-    dependencies=[Depends(require_json_content_type)],
-)
-
-
-def parse_id(id: str) -> int:
-    try:
-        order_id = int(id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid order ID")
-
-    if not 1 <= order_id <= MAX_ORDER_ID:
-        raise HTTPException(status_code=400, detail="Invalid order ID")
-
-    return order_id
+router = APIRouter(prefix="/api/v1/orders", tags=["orders"])
 
 
 def check_foreign_keys(session, data: OrderCreate) -> None:
@@ -99,7 +70,7 @@ def list_orders():
 
 @router.get("/{id}", response_model=OrderSchema)
 def get_order(id: str):
-    order_id = parse_id(id)
+    order_id = parse_id(id, "order")
 
     with get_session_factory()() as session:
         order = (
@@ -109,7 +80,7 @@ def get_order(id: str):
             .one_or_none()
         )
         if order is None:
-            raise HTTPException(status_code=404, detail="Order not found")
+            return get_or_404(session, OrderModel, order_id, "order")
 
         return order
 
@@ -126,17 +97,14 @@ def create_order(data: OrderCreate, response: Response):
         order = OrderModel(**order_data)
         order.items = make_order_items(data.items or [])
 
-        try:
+        with conflict_on_integrity_error(
+            session,
+            "Could not create order because of a database constraint",
+        ):
             session.add(order)
             session.commit()
             session.refresh(order)
             session.refresh(order, attribute_names=["items"])
-        except IntegrityError:
-            session.rollback()
-            raise HTTPException(
-                status_code=409,
-                detail="Could not create order because of a database constraint",
-            )
 
         response.headers["Location"] = f"/api/v1/orders/{order.id}"
         return order
@@ -144,7 +112,7 @@ def create_order(data: OrderCreate, response: Response):
 
 @router.put("/{id}", response_model=OrderSchema)
 def update_order(id: str, data: OrderInput):
-    order_id = parse_id(id)
+    order_id = parse_id(id, "order")
 
     with get_session_factory()() as session:
         order = (
@@ -154,7 +122,7 @@ def update_order(id: str, data: OrderInput):
             .one_or_none()
         )
         if order is None:
-            raise HTTPException(status_code=404, detail="Order not found")
+            order = get_or_404(session, OrderModel, order_id, "order")
 
         if data.id != order_id:
             raise RequestValidationError(
@@ -176,30 +144,28 @@ def update_order(id: str, data: OrderInput):
         if data.items is not None:
             order.items = make_order_items(data.items)
 
-        try:
+        with conflict_on_integrity_error(
+            session,
+            "Could not update order because of a database constraint",
+        ):
             session.commit()
             session.refresh(order)
             session.refresh(order, attribute_names=["items"])
-        except IntegrityError:
-            session.rollback()
-            raise HTTPException(
-                status_code=409,
-                detail="Could not update order because of a database constraint",
-            )
 
         return order
 
 
 @router.delete("/{id}", status_code=status.HTTP_200_OK)
 def delete_order(id: str):
-    order_id = parse_id(id)
+    order_id = parse_id(id, "order")
 
     with get_session_factory()() as session:
-        order = session.get(OrderModel, order_id)
-        if order is None:
-            raise HTTPException(status_code=404, detail="Order not found")
+        order = get_or_404(session, OrderModel, order_id, "order")
 
-        try:
+        with conflict_on_integrity_error(
+            session,
+            "Cannot delete order because it is being used by another resource",
+        ):
             session.query(Shipment).filter(
                 Shipment.order_id == order_id
             ).update(
@@ -208,24 +174,16 @@ def delete_order(id: str):
             )
             session.delete(order)
             session.commit()
-        except IntegrityError:
-            session.rollback()
-            raise HTTPException(
-                status_code=409,
-                detail="Cannot delete order because it is being used by another resource",
-            )
 
         return {"detail": "Order deleted successfully"}
 
 
 @router.get("/{id}/items", response_model=list[OrderLineItem])
 def list_order_items(id: str):
-    order_id = parse_id(id)
+    order_id = parse_id(id, "order")
 
     with get_session_factory()() as session:
-        order = session.get(OrderModel, order_id)
-        if order is None:
-            raise HTTPException(status_code=404, detail="Order not found")
+        order = get_or_404(session, OrderModel, order_id, "order")
 
         return [
             {"item_id": item.item_id, "amount": item.amount}
@@ -235,23 +193,18 @@ def list_order_items(id: str):
 
 @router.put("/{id}/items", response_model=list[OrderLineItem])
 def replace_order_items(id: str, data: list[OrderLineItemInput]):
-    order_id = parse_id(id)
+    order_id = parse_id(id, "order")
 
     with get_session_factory()() as session:
-        order = session.get(OrderModel, order_id)
-        if order is None:
-            raise HTTPException(status_code=404, detail="Order not found")
+        order = get_or_404(session, OrderModel, order_id, "order")
 
         check_item_references(session, data)
         order.items = make_order_items(data)
-        try:
+        with conflict_on_integrity_error(
+            session,
+            "Could not replace order items because of a database constraint",
+        ):
             session.commit()
-        except IntegrityError:
-            session.rollback()
-            raise HTTPException(
-                status_code=409,
-                detail="Could not replace order items because of a database constraint",
-            )
 
         return [
             {"item_id": item.item_id, "amount": item.amount}

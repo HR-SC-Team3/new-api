@@ -198,6 +198,7 @@ class ItemType(BaseModel):
 
 class Item(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
     id: PositiveInt
     code: str
     description: str | None = None
@@ -217,8 +218,11 @@ class Item(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
+
+class ItemCreate(BaseModel):
     # No id: the server generates it, and an id from the client is ignored.
     model_config = ConfigDict(extra="ignore")
+
     code: str
     description: str | None = None
     barcode: str | None = None

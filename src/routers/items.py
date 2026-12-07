@@ -26,9 +26,6 @@ from schema_validations import (
     ItemInput,
     Inventory as InventorySchema,
     InventoryTotals,
-    Item as ItemSchema,
-    ItemCreate,
-    ItemInput,
 )
 
 router = APIRouter(
