@@ -41,20 +41,21 @@ def test_resource_crud_stubs_return_501(
 
 
 @pytest.mark.parametrize(
-    ("method", "body"),
+    ("method", "body", "expected_status"),
     [
-        ("GET", None),
-        ("POST", {}),
+        ("GET", None, 200),
+        ("POST", {}, 422),
     ],
 )
-def test_inventory_collection_stubs_return_501(user_headers, method, body):
+def test_inventory_collection_endpoints_are_implemented(
+    user_headers, method, body, expected_status
+):
     kwargs = {"json": body} if body is not None else {}
     kwargs["headers"] = user_headers(
         resource="inventories", method=method.lower()
     )
     response = client.request(method, "/api/v1/inventories", **kwargs)
-    assert response.status_code == 501
-
+    assert response.status_code == expected_status
 
 @pytest.mark.parametrize("method", ["GET", "PUT", "DELETE"])
 def test_inventory_by_id_returns_404(user_headers, method):
