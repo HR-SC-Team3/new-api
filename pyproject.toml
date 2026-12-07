@@ -24,8 +24,38 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
-py-modules = ["main", "auth", "cache", "db", "models", "models", "schema_validations"]
+py-modules = ["main", "auth", "cache", "content_type", "db", "models", "models", "schema_validations"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["routers*"]
+
+[dependency-groups]
+dev = [
+    "diff-cover>=9.0.0",
+    "pytest>=9.1.1",
+    "pytest-cov>=6.0.0",
+    "requests>=2.34.2",
+    "ruff>=0.8.0",
+]
+
+[tool.ruff]
+# PEP 8 maximum line length.
+line-length = 79
+target-version = "py312"
+extend-exclude = ["migrations"]
+
+[tool.ruff.lint]
+# E/W: pycodestyle (PEP 8), N: pep8-naming, F: pyflakes, I: isort,
+# B: bugbear, UP: pyupgrade.
+select = ["E", "W", "F", "I", "N", "B", "UP"]
+
+[tool.ruff.lint.isort]
+combine-as-imports = true
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.coverage.run]
+source = ["src"]
+branch = true
