@@ -1,0 +1,85 @@
+name: Autofix lint and format
+
+# Manual only. Pick a branch in the "Run workflow" menu. The job runs the same
+# ruff checks as the Lint job in tests.yml, on the same files (Python files
+# changed against the base branch), and commits what ruff can fix.
+
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Base branch used to find the changed files
+        required: false
+        default: main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: autofix-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  autofix:
+    name: Ruff autofix
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse to run on the base branch
+        if: github.ref_name == inputs.base
+        run: |
+          echo "::error::Select a feature branch, not '${{ inputs.base }}'."
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - run: uv sync --frozen --group dev
+
+      - name: Find changed Python files
+        env:
+          BASE_REF: ${{ inputs.base }}
+        run: |
+          set -euo pipefail
+          git rev-parse --verify "origin/${BASE_REF}^{commit}" >/dev/null
+          git diff --name-only --diff-filter=d "origin/${BASE_REF}"...HEAD -- '*.py' \
+            | awk '!/^migrations\//' > changed-files.txt
+          echo "Files to check:"
+          cat changed-files.txt
+
+      - name: Apply ruff fixes and format
+        run: |
+          mapfile -t files < changed-files.txt
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No Python files changed."
+            exit 0
+          fi
+          # Do not fail here: unfixable errors are reported in the last step.
+          uv run ruff check --fix "${files[@]}" || true
+          uv run ruff format "${files[@]}"
+
+      - name: Commit and push fixes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mapfile -t files < changed-files.txt
+          if [ "${#files[@]}" -eq 0 ] || git diff --quiet -- "${files[@]}"; then
+            echo "Nothing to fix."
+            exit 0
+          fi
+          git add -- "${files[@]}"
+          git commit -m "style: Autofix lint and format with ruff"
+          git push
+
+      - name: Report errors ruff cannot fix
+        run: |
+          mapfile -t files < changed-files.txt
+          if [ "${#files[@]}" -eq 0 ]; then
+            exit 0
+          fi
+          uv run ruff check --output-format=github "${files[@]}"
+          uv run ruff format --check "${files[@]}"
