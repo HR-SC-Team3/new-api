@@ -846,7 +846,7 @@ paths:
                     description: Inventory created successfully
                     headers:
                         Location:
-                            description: Path of the new inventory row, /api/v1/inventories/{id}.
+                            description: Path of the new inventory row, /api/v1/inventories/{item_id}/{location_id}.
                             schema:
                                 type: string
                     content:
@@ -863,15 +863,29 @@ paths:
                     description: Inventory already exists or a database constraint was violated
                 "415":
                     description: Unsupported media type
-    /inventories/{id}:
+    /inventories/{item_id}/{location_id}:
         parameters:
-            - $ref: "#/components/parameters/IdPathParam"
+            - name: item_id
+              in: path
+              required: true
+              schema:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+            - name: location_id
+              in: path
+              required: true
+              schema:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
         get:
             tags:
                 - inventories
             summary: Get an inventory row
             description: >-
-                Retrieves an inventory row by its unique ID. Returns 404 if the inventory row does not exist.
+                Retrieves an inventory row by its composite item_id and location_id key.
+                Returns 404 if the inventory row does not exist.
             responses:
                 "200":
                   description: OK
@@ -890,7 +904,8 @@ paths:
         put:
             tags:
                 - inventories
-            summary: Update an inventory row
+            summary: Updates the row identified by item_id and location_id. The key in the
+                    body must match the URL, and both references must exist.
             description: Updates an existing inventory row. The item_id and location_id must reference existing resources. Returns 404 if the inventory row does not exist.
             requestBody:
                 required: true
@@ -921,7 +936,7 @@ paths:
             tags:
                 - inventories
             summary: Delete an inventory row
-            description: Deletes an existing inventory row by its unique ID. Returns 404 if the inventory row does not exist.
+            description: Deletes an existing inventory row by it item_id and location_id. Returns 404 if the inventory row does not exist.
             responses:
                 "200":
                     description: Inventory deleted successfully
@@ -1869,7 +1884,7 @@ components:
                           minimum: 1
                           maximum: 2147483647
                   required:
-                      - id
+                    - id
         Inventory:
             type: object
             description: Keyed on the composite (item_id, location_id), not a surrogate id.
@@ -1892,8 +1907,16 @@ components:
                 updated_at:
                     type: string
                     format: date-time
+            required:
+                - item_id
+                - location_id
+                - quantity_on_hand
+                - quantity_expected
+                - quantity_ordered
+                - quantity_allocated
         InventoryInput:
             type: object
+            description: A supplied id is ignored; inventory rows are identified by item_id and location_id.
             properties:
                 item_id:
                     type: integer
@@ -1910,6 +1933,10 @@ components:
             required:
                 - item_id
                 - location_id
+                - quantity_on_hand
+                - quantity_expected
+                - quantity_ordered
+                - quantity_allocated
         InventoryTotals:
             type: object
             properties:
