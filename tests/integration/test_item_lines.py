@@ -145,7 +145,9 @@ def test_response_time_is_reasonable(base_url, user_headers):
         pytest.param({"page": 1}, id="pagination-page"),
         pytest.param({"limit": 5}, id="pagination-limit"),
         pytest.param({"name": "Bier en wijn"}, id="filter-name"),
-        pytest.param({"description": "Jumbo assortment line: Diepvries"}, id="filter-description"),
+        pytest.param(
+            {"description": "Jumbo assortment line: Diepvries"},
+            id="filter-description"),
         pytest.param({"sort": "name"}, id="sort-name"),
         pytest.param({"page": -1}, id="invalid-negative-page"),
         pytest.param({"totally_unknown_key": "x"}, id="unknown-key"),
@@ -168,7 +170,10 @@ def test_query_params_are_ignored(base_url, user_headers, params):
 def test_query_param_limit_is_honoured(base_url, user_headers):
     headers = _get_headers(user_headers)
 
-    response = requests.get(_url(base_url), headers=headers, params={"limit": 1})
+    response = requests.get(
+        _url(base_url),
+        headers=headers,
+        params={"limit": 1})
 
     assert response.status_code == 200
     assert len(response.json()) <= 1

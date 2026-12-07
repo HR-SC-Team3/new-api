@@ -1,25 +1,21 @@
 from fastapi import APIRouter, HTTPException, Response, status
 
 from db import get_session_factory
-
+from models import (
+    Item as ItemModel,
+    ItemLine as ItemLineModel,
+)
 from routers.common import (
     conflict_on_integrity_error,
     get_or_404,
     parse_id,
 )
-
-from models import (
-    ItemLine as ItemLineModel,
-    Item as ItemModel,
-)
-
 from schema_validations import (
     Item as ItemSchema,
     ItemLine as ItemLineSchema,
     ItemLineCreate,
     ItemLineInput,
 )
-
 
 router = APIRouter(
     prefix="/api/v1/item_lines",
@@ -39,7 +35,9 @@ def get_item_line(id: str):
     with get_session_factory()() as session:
         return get_or_404(session, ItemLineModel, item_line_id, "item line")
 
-@router.post("", status_code=status.HTTP_201_CREATED, response_model=ItemLineSchema)
+@router.post(
+    "", status_code=status.HTTP_201_CREATED, response_model=ItemLineSchema
+)
 def create_item_line(data: ItemLineCreate, response: Response):
     with get_session_factory()() as session:
         item_line = ItemLineModel(**data.model_dump())
