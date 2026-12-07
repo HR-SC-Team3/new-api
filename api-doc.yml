@@ -233,7 +233,7 @@ paths:
         post:
             tags:
                 - items
-            summary: Create an item with a server-generated id
+            summary: Create an item
             description: >-
                 The server always generates the id. An id in the body is ignored.
             requestBody:
@@ -261,7 +261,7 @@ paths:
                 "400":
                     $ref: "#/components/responses/BadRequest"
                 "409":
-                    description: Database constraint conflict; request id values are ignored.
+                    $ref: "#/components/responses/Conflict"
                 "415":
                     $ref: "#/components/responses/UnsupportedMediaType"
                 "422":
@@ -1729,7 +1729,6 @@ components:
                     type: string
                     format: date-time
         ItemCreate:
-            description: The server generates the item id; any supplied id is ignored.
             type: object
             properties:
                 code:
@@ -2022,17 +2021,13 @@ components:
                 order_date:
                     type: string
                     format: date-time
-                    nullable: true
                 request_date:
                     type: string
                     format: date-time
-                    nullable: true
                 reference:
                     type: string
-                    nullable: true
                 customer_po_number:
                     type: string
-                    nullable: true
                 order_status:
                     type: string
                     enum:
@@ -2040,19 +2035,15 @@ components:
                         - Shipped
                         - Delivered
                         - Cancelled
-                    nullable: true
                 shipping_notes:
                     type: string
                     nullable: true
                 warehouse_id:
                     type: integer
-                    nullable: true
                 ship_to_client_id:
                     type: integer
-                    nullable: true
                 bill_to_client_id:
                     type: integer
-                    nullable: true
                 created_at:
                     type: string
                     format: date-time
@@ -2066,6 +2057,15 @@ components:
             required:
                 - id
                 - client_id
+                - order_date
+                - request_date
+                - reference
+                - customer_po_number
+                - order_status
+                - shipping_notes
+                - warehouse_id
+                - ship_to_client_id
+                - bill_to_client_id
                 - items
         OrderCreate:
             type: object

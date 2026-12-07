@@ -107,16 +107,16 @@ class Order(BaseModel):
     updated_at: datetime | None = None
     id: PositiveInt
     client_id: PositiveInt
-    order_date: datetime | None = None
-    request_date: datetime | None = None
-    reference: str | None = None
-    customer_po_number: str | None = None
-    order_status: str | None = None
-    shipping_notes: str | None = None
-    warehouse_id: PositiveInt | None = None
-    ship_to_client_id: PositiveInt | None = None
-    bill_to_client_id: PositiveInt | None = None
-    items: list[ItemAmount] = Field(default_factory=list)
+    order_date: datetime
+    request_date: datetime
+    reference: str
+    customer_po_number: str
+    order_status: str
+    shipping_notes: str | None
+    warehouse_id: PositiveInt
+    ship_to_client_id: PositiveInt
+    bill_to_client_id: PositiveInt
+    items: list[ItemAmount]
 
 
 class OrderLineItem(BaseModel):
@@ -131,8 +131,6 @@ class OrderLineItemInput(BaseModel):
 
 
 class OrderCreate(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
     client_id: PositiveInt32
     order_date: datetime | None = None
     request_date: datetime | None = None
@@ -224,8 +222,6 @@ class Item(BaseModel):
 
 class ItemCreate(BaseModel):
     # No id: the server generates it, and an id from the client is ignored.
-    model_config = ConfigDict(extra="ignore")
-
     code: str
     description: str | None = None
     barcode: str | None = None

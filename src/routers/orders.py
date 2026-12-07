@@ -27,7 +27,7 @@ from schema_validations import (
 router = APIRouter(prefix="/api/v1/orders", tags=["orders"])
 
 
-def check_foreign_keys(session, data: OrderCreate) -> None:
+def check_foreign_keys(session, data: OrderCreate | OrderInput) -> None:
     foreign_keys = {
         "client_id": Client,
         "warehouse_id": Warehouse,
@@ -48,9 +48,15 @@ def check_item_references(session, items: list[OrderLineItemInput]) -> None:
     if len(item_ids) != len(set(item_ids)):
         raise HTTPException(status_code=400, detail="Duplicate item_id")
 
-    for item_id in item_ids:
-        if session.get(Item, item_id) is None:
-            raise HTTPException(status_code=400, detail="Invalid item_id")
+    if not item_ids:
+        return
+
+    existing_item_ids = {
+        row[0]
+        for row in session.query(Item.id).filter(Item.id.in_(item_ids)).all()
+    }
+    if existing_item_ids != set(item_ids):
+        raise HTTPException(status_code=400, detail="Invalid item_id")
 
 
 def make_order_items(items: list[OrderLineItemInput]) -> list[OrderItemModel]:
@@ -80,7 +86,7 @@ def get_order(id: str):
             .one_or_none()
         )
         if order is None:
-            return get_or_404(session, OrderModel, order_id, "order")
+            raise HTTPException(status_code=404, detail="Order not found")
 
         return order
 
@@ -122,7 +128,7 @@ def update_order(id: str, data: OrderInput):
             .one_or_none()
         )
         if order is None:
-            order = get_or_404(session, OrderModel, order_id, "order")
+            raise HTTPException(status_code=404, detail="Order not found")
 
         if data.id != order_id:
             raise RequestValidationError(
