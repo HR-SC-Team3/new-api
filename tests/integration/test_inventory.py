@@ -1,12 +1,8 @@
 import json
 import time
-
 import pytest
 import requests
-
 from schemas import Inventory
-from tests.integration.conftest import base_url
-
 # region Shared helpers
 
 # a helper method to get the user and check their method and if they are allowed with inventory
@@ -165,7 +161,7 @@ def test_get_inventory_subroute_returns_404(base_url, user_headers, suffix):
 #endregion
 
 # region GET /inventories/{id}
-def test_GET_inventory_by_id_is_not_supported(base_url, user_headers):
+def test_get_inventory_by_id_is_not_supported(base_url, user_headers):
     headers = _get_headers(user_headers)
     response = requests.get(f"{base_url}/api/v1/inventories/1",headers=headers)
     assert response.status_code == 404
@@ -526,11 +522,11 @@ def test_put_inventory_incomplete_payload_returns_422(base_url, user_headers):
     response = requests.put(f"{base_url}/api/v1/inventories/1/1", headers=headers, json={"item_id": 459},)
     assert response.status_code == 422
 
-def test_PUT_inventory_requires_authentication(base_url):
+def test_put_inventory_requires_authentication(base_url):
     response = requests.put(f"{base_url}/api/v1/inventories/1", json={"item_id": 459})
     assert response.status_code == 401
 
-def test_PUT_inventory_insufficient_permission(base_url, user_headers):
+def test_put_inventory_insufficient_permission(base_url, user_headers):
     headers = _get_headers(user_headers, method="put", allowed=False)
     response = requests.put(f"{base_url}/api/v1/inventories/1", headers=headers, json={"item_id": 459})
     assert response.status_code == 403
@@ -579,12 +575,12 @@ def test_delete_inventory_insufficient_permissions_returns_403(base_url, user_he
     assert response.status_code == 403
 
 
-def test_DELETE_inventory_by_id_is_not_supported(base_url, user_headers):
+def test_delete_inventory_by_id_is_not_supported(base_url, user_headers):
     headers = _get_headers(user_headers, method="delete")
     response = requests.delete(f"{base_url}/api/v1/inventories/1", headers=headers,)
     assert response.status_code == 404
 
-def test_DELETE_inventory_by_id_requires_authentication(base_url):
+def test_delete_inventory_by_id_requires_authentication(base_url):
     response = requests.delete(f"{base_url}/api/v1/inventories/1")
     assert response.status_code == 401
 

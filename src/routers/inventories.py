@@ -1,9 +1,9 @@
 from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from db import get_session_factory
-from models import Inventory as InventoryModel
-from models import Item as ItemModel
-from models import Location as LocationModel
+from models import (Inventory as InventoryModel,
+                    Item as ItemModel,
+                    Location as LocationModel)
 from routers.common import conflict_on_integrity_error, parse_id
 from schema_validations import (
     MAX_INT32,
@@ -116,27 +116,27 @@ def get_inventory(item_id: str, location_id: str):
         return inventory_response(inventory)
 
 
-@router.post("", response_model=InventorySchema ,status_code=status.HTTP_201_CREATED)
+@router.post("",
+             response_model=InventorySchema,
+             status_code=status.HTTP_201_CREATED
+             )
 def create_inventory(data: InventoryInput, response: Response):
     with get_session_factory()() as session:
         check_foreign_key(session, data)
         check_duplicate_inventory(session, data)
         inventory = InventoryModel(**data.model_dump())
-
         with conflict_on_integrity_error(
             session,
             "Could not create inventory because of a database constraint",):
             session.add(inventory)
             session.commit()
             session.refresh(inventory)
-
-        response.headers["Location"] = (f"/api/v1/inventories/{inventory.item_id}/{inventory.location_id}")
+        response.headers["Location"] = (
+            f"/api/v1/inventories/{inventory.item_id}/{inventory.location_id}"
+        )
         return inventory_response(inventory)
 
-@router.put(
-    "/{item_id}/{location_id}",
-    response_model=InventorySchema,
-)
+@router.put("/{item_id}/{location_id}", response_model=InventorySchema,)
 def update_inventory(item_id: str, location_id: str, data: InventoryInput):
     key = parse_inventory_key(item_id, location_id)
 
@@ -178,9 +178,7 @@ def delete_inventory(item_id: str, location_id: str):
 
         with conflict_on_integrity_error(
             session,
-            "Cannot delete the inventory because it is being used by another resource",
-        ):
+        "Cannot delete the inventory because it is being used by another resource",):
             session.delete(inventory)
             session.commit()
-
         return {"detail": "Inventory has been deleted successfully"}

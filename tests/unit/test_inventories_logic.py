@@ -2,8 +2,6 @@ import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from sqlalchemy.exc import IntegrityError
-
 from routers import inventories
 from schema_validations import InventoryInput, MAX_INT32
 
