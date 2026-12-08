@@ -622,9 +622,7 @@ def test_post_location_duplicate_id_is_handled(
     duplicate_code_payload = _valid_location_payload(
         location_records["warehouse_id"]
     )
-    duplicate_code_payload["id"] = (
-        uuid.uuid4().int % 2_000_000_000 + 1
-    )
+    duplicate_code_payload["id"] = uuid.uuid4().int % 2_000_000_000 + 1
     first_code_response = requests.post(
         f"{base_url}/api/v1/locations",
         headers=headers,
