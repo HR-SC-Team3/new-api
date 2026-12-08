@@ -51,19 +51,39 @@ class Location(BaseModel):
 
 
 class Supplier(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     created_at: datetime | None = None
     updated_at: datetime | None = None
     id: PositiveInt
     code: str
     name: str
-    address: str
-    city: str
-    zip_code: str
-    province: str
-    country: str
-    contact_name: str
-    phone_number: str
-    reference: str
+    address: str | None = None
+    city: str | None = None
+    zip_code: str | None = None
+    province: str | None = None
+    country: str | None = None
+    contact_name: str | None = None
+    phone_number: str | None = None
+    reference: str | None = None
+
+
+class SupplierCreate(BaseModel):
+    # No id: the server generates it, and an id from the client is ignored.
+    code: str
+    name: str
+    address: str | None = None
+    city: str | None = None
+    zip_code: str | None = None
+    province: str | None = None
+    country: str | None = None
+    contact_name: str | None = None
+    phone_number: str | None = None
+    reference: str | None = None
+
+
+class SupplierInput(SupplierCreate):
+    # Optional: PUT takes the id from the URL.
+    id: PositiveInt32 | None = None
 
 
 class ItemGroup(BaseModel):
