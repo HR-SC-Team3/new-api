@@ -6,7 +6,6 @@ from src.main import app
 client = TestClient(app)
 
 Resources = (
-    "warehouses",
     "locations",
     "item_lines",
     "item_types",
@@ -62,7 +61,6 @@ def test_inventory_by_id_returns_404(user_headers, method):
 
 
 NESTED_STUBS = (
-    ("GET", "/api/v1/warehouses/1/locations", None),
     ("GET", "/api/v1/item_lines/1/items", None),
     ("GET", "/api/v1/item_types/1/items", None),
     ("GET", "/api/v1/clients/1/orders", None),
