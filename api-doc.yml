@@ -1900,29 +1900,21 @@ components:
                     type: string
                 address:
                     type: string
-                    nullable: true
                 city:
                     type: string
-                    nullable: true
                 zip_code:
                     type: string
-                    nullable: true
                 province:
                     type: string
-                    nullable: true
                 country:
                     type: string
-                    nullable: true
                 contact_name:
                     type: string
-                    nullable: true
                 contact_phone:
                     type: string
-                    nullable: true
                 contact_email:
                     type: string
                     format: email
-                    nullable: true
                 created_at:
                     type: string
                     format: date-time
@@ -1932,6 +1924,14 @@ components:
             required:
                 - id
                 - name
+                - address
+                - city
+                - zip_code
+                - province
+                - country
+                - contact_name
+                - contact_phone
+                - contact_email
         ClientCreate:
             type: object
             description: Any id supplied in the body is ignored; the server generates it.
@@ -1940,31 +1940,31 @@ components:
                     type: string
                 address:
                     type: string
-                    nullable: true
                 city:
                     type: string
-                    nullable: true
                 zip_code:
                     type: string
-                    nullable: true
                 province:
                     type: string
-                    nullable: true
                 country:
                     type: string
-                    nullable: true
                 contact_name:
                     type: string
-                    nullable: true
                 contact_phone:
                     type: string
-                    nullable: true
                 contact_email:
                     type: string
                     format: email
-                    nullable: true
             required:
                 - name
+                - address
+                - city
+                - zip_code
+                - province
+                - country
+                - contact_name
+                - contact_phone
+                - contact_email
         ClientInput:
             type: object
             properties:
@@ -1974,32 +1974,32 @@ components:
                     type: string
                 address:
                     type: string
-                    nullable: true
                 city:
                     type: string
-                    nullable: true
                 zip_code:
                     type: string
-                    nullable: true
                 province:
                     type: string
-                    nullable: true
                 country:
                     type: string
-                    nullable: true
                 contact_name:
                     type: string
-                    nullable: true
                 contact_phone:
                     type: string
-                    nullable: true
                 contact_email:
                     type: string
                     format: email
-                    nullable: true
             required:
                 - id
                 - name
+                - address
+                - city
+                - zip_code
+                - province
+                - country
+                - contact_name
+                - contact_phone
+                - contact_email
         OrderLineItem:
             type: object
             properties:

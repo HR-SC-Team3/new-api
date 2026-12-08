@@ -10,6 +10,20 @@ from models import Client as ClientModel, Order as OrderModel
 from routers import clients
 
 
+def _client_payload():
+    return {
+        "name": "New client",
+        "address": "Test Street 1",
+        "city": "Amersfoort",
+        "zip_code": "1234AB",
+        "province": "Utrecht",
+        "country": "Netherlands",
+        "contact_name": "Test Person",
+        "contact_phone": "0612345678",
+        "contact_email": "test@example.com",
+    }
+
+
 class FakeQuery:
     def __init__(self, rows):
         self.rows = rows
@@ -92,7 +106,7 @@ def test_post_ignores_body_id_and_generates_id(api, submitted_id):
 
     response = client.post(
         "/api/v1/clients",
-        json={"id": submitted_id, "name": "New client"},
+        json={"id": submitted_id, **_client_payload()},
     )
 
     assert response.status_code == 201
@@ -100,6 +114,16 @@ def test_post_ignores_body_id_and_generates_id(api, submitted_id):
     assert response.headers["Location"] == "/api/v1/clients/42"
     assert session.added[0].name == "New client"
     assert session.stored.name == "Existing"
+
+
+def test_post_client_requires_all_client_fields(api):
+    client, _ = api
+    payload = _client_payload()
+    payload.pop("contact_email")
+
+    response = client.post("/api/v1/clients", json=payload)
+
+    assert response.status_code == 422
 
 
 def test_get_client_rejects_malformed_id_with_400(api):
@@ -124,7 +148,7 @@ def test_put_client_rejects_body_id_that_differs_from_path(api):
 
     response = client.put(
         "/api/v1/clients/5",
-        json={"id": 6, "name": "Changed"},
+        json={"id": 6, **_client_payload()},
     )
 
     assert response.status_code == 400
