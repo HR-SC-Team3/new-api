@@ -180,7 +180,9 @@ paths:
                 "409":
                     description: Location already exists or violates a database constraint
                 "415":
-                    description: Unsupported media type"
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
     /locations/{id}:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -231,7 +233,9 @@ paths:
                 "409":
                     description: Location violates a database constraint
                 "415":
-                    description: Unsupported media type
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
         delete:
             tags:
                 - locations
@@ -1614,6 +1618,7 @@ components:
                 - id
                 - warehouse_id
                 - code
+                - name
         TaxonomyEntry:
             description: Shape shared by item_lines, item_groups and item_types.
             type: object

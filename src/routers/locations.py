@@ -13,7 +13,6 @@ from routers.common import(
 
 from schema_validations import (
     Location as LocationSchema,
-    LocationCreate,
     LocationInput,
 )
 router = APIRouter(prefix="/api/v1/locations", tags=["locations"])
@@ -38,7 +37,7 @@ def get_location(id: str):
         return location
 
 @router.post("", response_model=LocationSchema, status_code=status.HTTP_201_CREATED)
-def create_location(data: LocationCreate, response: Response):
+def create_location(data: LocationInput, response: Response):
     with get_session_factory()() as session:
         check_foreign_keys(session, data)
         location = LocationModel(**data.model_dump())
