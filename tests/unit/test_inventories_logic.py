@@ -225,9 +225,7 @@ def test_get_inventory_returns_existing_row(client):
 
 
 def test_list_inventories_rejects_invalid_sort_field(client):
-    response = client.get(
-        "/api/v1/inventories", params={"sort_by": "invalid"}
-    )
+    response = client.get("/api/v1/inventories", params={"sort_by": "invalid"})
 
     assert response.status_code == 400
     assert response.json() == {"detail": "Invalid sorting field"}
@@ -241,9 +239,7 @@ def test_list_inventories_filters_by_id(client, filter_name):
         inventory_row(2, 1),
     ]
 
-    response = client.get(
-        "/api/v1/inventories", params={filter_name: 1}
-    )
+    response = client.get("/api/v1/inventories", params={filter_name: 1})
 
     assert response.status_code == 200
     assert response.json()
@@ -253,9 +249,7 @@ def test_list_inventories_filters_by_id(client, filter_name):
 def test_list_inventories_returns_404_with_empty_list(client):
     client.session.inventories = [inventory_row(1, 1)]
 
-    response = client.get(
-        "/api/v1/inventories", params={"item_id": 2}
-    )
+    response = client.get("/api/v1/inventories", params={"item_id": 2})
 
     assert response.status_code == 404
     assert response.json() == []
