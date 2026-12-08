@@ -94,31 +94,6 @@ def test_check_foreign_key_rejects_invalid_items():
     assert error.value.detail == "Invalid item_id"
 
 
-def test_check_duplicate_inventory_rejects_duplicate():
-    class FakeQuery:
-        def filter(self, *args):
-            return self
-
-        def first(self):
-            return object()
-
-    class FakeDuplicateSession:
-        def query(self, model):
-            return FakeQuery()
-
-    data = InventoryInput(
-        item_id=1,
-        location_id=1,
-        quantity_on_hand=10,
-        quantity_expected=5,
-        quantity_ordered=3,
-        quantity_allocated=2,
-    )
-    with pytest.raises(HTTPException) as error:
-        inventories.check_duplicate_inventory(FakeDuplicateSession(), data)
-    assert error.value.status_code == 409
-
-
 def test_inventory_input_requires_fields():
     with pytest.raises(ValidationError):
         InventoryInput()

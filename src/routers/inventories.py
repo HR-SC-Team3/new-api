@@ -36,22 +36,6 @@ def check_foreign_key(session, data):
             )
 
 
-def check_duplicate_inventory(session, data):
-    duplicate = (
-        session.query(InventoryModel)
-        .filter(
-            InventoryModel.item_id == data.item_id,
-            InventoryModel.location_id == data.location_id,
-        )
-        .first()
-    )
-    if duplicate is not None:
-        raise HTTPException(
-            status_code=409,
-            detail="Inventory already exists for this item and location",
-        )
-
-
 def inventory_response(inventory):
     return {
         "item_id": inventory.item_id,
