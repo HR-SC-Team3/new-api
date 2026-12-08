@@ -6,7 +6,6 @@ import pytest
 import requests
 from schemas import ItemLine
 
-
 # region Shared helpers
 
 
@@ -100,9 +99,7 @@ def test_get_item_lines_returns_200_with_valid_response(
     assert "id" in body[0]
 
 
-def test_response_body_matches_documented_schema(
-    base_url, user_headers
-):
+def test_response_body_matches_documented_schema(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(_url(base_url), headers=headers)
@@ -118,9 +115,9 @@ def test_response_content_type_is_json(base_url, user_headers):
 
     response = requests.get(_url(base_url), headers=headers)
 
-    assert response.headers.get(
-        "Content-Type", ""
-    ).startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
 
 def test_response_time_is_reasonable(base_url, user_headers):
@@ -133,9 +130,9 @@ def test_response_time_is_reasonable(base_url, user_headers):
     elapsed = time.monotonic() - start
 
     assert response.status_code == 200
-    assert (
-        elapsed < 0.5
-    ), f"GET /item_lines took {elapsed:.2f}s, which is unreasonably slow"
+    assert elapsed < 0.5, (
+        f"GET /item_lines took {elapsed:.2f}s, which is unreasonably slow"
+    )
 
 
 @pytest.mark.parametrize(
@@ -146,7 +143,8 @@ def test_response_time_is_reasonable(base_url, user_headers):
         pytest.param({"name": "Bier en wijn"}, id="filter-name"),
         pytest.param(
             {"description": "Jumbo assortment line: Diepvries"},
-            id="filter-description"),
+            id="filter-description",
+        ),
         pytest.param({"sort": "name"}, id="sort-name"),
         pytest.param({"page": -1}, id="invalid-negative-page"),
         pytest.param({"totally_unknown_key": "x"}, id="unknown-key"),
@@ -170,9 +168,8 @@ def test_query_param_limit_is_honoured(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        _url(base_url),
-        headers=headers,
-        params={"limit": 1})
+        _url(base_url), headers=headers, params={"limit": 1}
+    )
 
     assert response.status_code == 200
     assert len(response.json()) <= 1
@@ -182,9 +179,7 @@ def test_query_param_limit_is_honoured(base_url, user_headers):
     strict=True,
     reason="API does not support name query filtering",
 )
-def test_filter_name_returns_matching_item_lines(
-    base_url, user_headers
-):
+def test_filter_name_returns_matching_item_lines(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
@@ -213,9 +208,7 @@ def test_filter_description_returns_matching_item_lines(
     response = requests.get(
         _url(base_url),
         headers=headers,
-        params={
-            "description": "Jumbo assortment line: Diepvries"
-        },
+        params={"description": "Jumbo assortment line: Diepvries"},
     )
 
     assert response.status_code == 200
@@ -223,18 +216,14 @@ def test_filter_description_returns_matching_item_lines(
     body = response.json()
 
     for item_line in body:
-        assert item_line["description"] == (
-            "Jumbo assortment line: Diepvries"
-        )
+        assert item_line["description"] == ("Jumbo assortment line: Diepvries")
 
 
 @pytest.mark.xfail(
     strict=True,
     reason="API does not support sorting item_lines",
 )
-def test_sort_name_returns_correctly_ordered_results(
-    base_url, user_headers
-):
+def test_sort_name_returns_correctly_ordered_results(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
@@ -247,11 +236,7 @@ def test_sort_name_returns_correctly_ordered_results(
 
     body = response.json()
 
-    names = [
-        item_line["name"]
-        for item_line in body
-        if "name" in item_line
-    ]
+    names = [item_line["name"] for item_line in body if "name" in item_line]
 
     assert names == sorted(names, reverse=True)
 
@@ -260,9 +245,7 @@ def test_sort_name_returns_correctly_ordered_results(
     strict=True,
     reason="API does not support filtering item_lines",
 )
-def test_empty_result_set_returns_200_with_empty_array(
-    base_url, user_headers
-):
+def test_empty_result_set_returns_200_with_empty_array(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
@@ -312,9 +295,9 @@ def test_error_response_has_consistent_json_schema(base_url):
     response = requests.get(_url(base_url))
 
     assert response.status_code == 401
-    assert response.headers.get(
-        "Content-Type", ""
-    ).startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
     body = response.json()
 
@@ -372,9 +355,7 @@ def test_get_item_line_by_id_matches_documented_schema(
     ItemLine.model_validate(response.json())
 
 
-def test_get_item_line_by_nonexistent_id_returns_404(
-    base_url, user_headers
-):
+def test_get_item_line_by_nonexistent_id_returns_404(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
@@ -384,9 +365,8 @@ def test_get_item_line_by_nonexistent_id_returns_404(
 
     assert response.status_code == 404
 
-def test_get_item_line_by_malformed_id_returns_400(
-    base_url, user_headers
-):
+
+def test_get_item_line_by_malformed_id_returns_400(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
@@ -429,9 +409,9 @@ def test_get_item_line_response_content_type_is_json(
         headers=_get_headers(user_headers),
     )
 
-    assert response.headers.get(
-        "Content-Type", ""
-    ).startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
 
 def test_get_item_line_malformed_id_error_leaks_no_internal_details(
@@ -493,7 +473,7 @@ def test_post_item_line_response_points_to_new_resource(
 ):
     payload = {
         "name": "Location Test Item Line",
-        "description": "Location Test Item Line"
+        "description": "Location Test Item Line",
     }
 
     headers = _get_headers(
@@ -529,9 +509,7 @@ def test_post_item_line_missing_required_fields_returns_400(
     assert response.status_code in (400, 422)
 
 
-def test_post_item_line_invalid_field_type_is_rejected(
-    base_url, user_headers
-):
+def test_post_item_line_invalid_field_type_is_rejected(base_url, user_headers):
     headers = _get_headers(
         user_headers,
         method="post",
@@ -561,10 +539,7 @@ def test_post_item_line_existing_id_is_ignored(
         base_url,
         headers,
         cleanup_item_lines,
-        json={
-            **existing,
-            "name": "Duplicate of " + existing["name"]
-        },
+        json={**existing, "name": "Duplicate of " + existing["name"]},
     )
 
     assert response.status_code == 201
@@ -595,8 +570,7 @@ def test_post_item_line_is_immediately_retrievable(
 
     assert create_response.status_code == 201
     created_id = create_response.json()["id"]
-    assert created_id != payload["id"]\
-
+    assert created_id != payload["id"]
     get_headers = _get_headers(user_headers)
 
     get_response = requests.get(
@@ -636,9 +610,7 @@ def test_post_item_line_insufficient_permissions_returns_403(
     assert response.status_code == 403
 
 
-def test_post_item_line_wrong_content_type_is_rejected(
-    base_url, user_headers
-):
+def test_post_item_line_wrong_content_type_is_rejected(base_url, user_headers):
     headers = {
         **_get_headers(user_headers, method="post"),
         "Content-Type": "text/plain",
@@ -747,9 +719,7 @@ def test_put_item_line_update_is_persisted(
     assert get_response.json()["name"] == "Persisted Item Line"
 
 
-def test_put_item_line_nonexistent_id_returns_404(
-    base_url, user_headers
-):
+def test_put_item_line_nonexistent_id_returns_404(base_url, user_headers):
     updated = {
         "id": 999999,
         "name": "Ghost Item Line",
@@ -764,9 +734,8 @@ def test_put_item_line_nonexistent_id_returns_404(
 
     assert response.status_code == 404
 
-def test_put_item_line_malformed_id_returns_400(
-    base_url, user_headers
-):
+
+def test_put_item_line_malformed_id_returns_400(base_url, user_headers):
     response = requests.put(
         _url(base_url, "/not-an-id"),
         headers=_get_headers(user_headers, method="put"),
@@ -861,9 +830,7 @@ def test_delete_item_line_resource_is_actually_gone(
     assert get_response.status_code == 404
 
 
-def test_delete_item_line_nonexistent_id_returns_404(
-    base_url, user_headers
-):
+def test_delete_item_line_nonexistent_id_returns_404(base_url, user_headers):
     response = requests.delete(
         _url(base_url, "/999999"),
         headers=_get_headers(user_headers, method="delete"),
@@ -872,9 +839,7 @@ def test_delete_item_line_nonexistent_id_returns_404(
     assert response.status_code == 404
 
 
-def test_delete_item_line_malformed_id_returns_400(
-    base_url, user_headers
-):
+def test_delete_item_line_malformed_id_returns_400(base_url, user_headers):
     response = requests.delete(
         _url(base_url, "/not-an-id"),
         headers=_get_headers(user_headers, method="delete"),
@@ -1017,9 +982,9 @@ def test_get_item_line_items_response_content_type_is_json(
         headers=_get_headers(user_headers),
     )
 
-    assert response.headers.get(
-        "Content-Type", ""
-    ).startswith("application/json")
+    assert response.headers.get("Content-Type", "").startswith(
+        "application/json"
+    )
 
 
 # endregion
