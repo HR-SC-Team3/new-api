@@ -97,6 +97,7 @@ class Inventory(BaseModel):
     quantity_ordered: NonNegativeInt
     quantity_allocated: NonNegativeInt
 
+
 class InventoryInput(BaseModel):
     item_id: PositiveInt32
     location_id: PositiveInt32
@@ -104,6 +105,7 @@ class InventoryInput(BaseModel):
     quantity_expected: NonNegativeInt
     quantity_ordered: NonNegativeInt
     quantity_allocated: NonNegativeInt
+
 
 class Order(BaseModel):
     created_at: datetime | None = None
