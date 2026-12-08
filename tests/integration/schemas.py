@@ -121,6 +121,7 @@ class Shipment(BaseModel):
     created_at: datetime
     updated_at: datetime
 
+
 class Client(BaseModel):
     id: int
     name: str
@@ -136,14 +137,12 @@ class Client(BaseModel):
     updated_at: datetime
 
 
-
 class ItemType(BaseModel):
     id: int
     name: str
     description: str
     created_at: datetime
     updated_at: datetime
-
 
 
 class Item(BaseModel):
