@@ -12,7 +12,6 @@ Resources = (
     "item_types",
     "suppliers",
     "orders",
-    "clients",
     "shipments",
     "transfers",
 )
@@ -70,7 +69,6 @@ NESTED_STUBS = (
     ("GET", "/api/v1/suppliers/1/items", None),
     ("GET", "/api/v1/orders/1/items", None),
     ("PUT", "/api/v1/orders/1/items", []),
-    ("GET", "/api/v1/clients/1/orders", None),
     ("GET", "/api/v1/shipments/1/orders", None),
     ("PUT", "/api/v1/shipments/1/orders", []),
     ("GET", "/api/v1/shipments/1/items", None),
