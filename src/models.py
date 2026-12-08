@@ -49,7 +49,7 @@ class Timestamps:
 class Warehouse(Timestamps, Base):
     __tablename__ = "warehouse"
     id: Mapped[int] = pk()
-    code: Mapped[str]
+    code: Mapped[str] = mapped_column(unique=True)
     name: Mapped[str]
     address: Mapped[str | None]
     city: Mapped[str | None]
