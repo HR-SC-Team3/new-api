@@ -22,6 +22,7 @@ router = APIRouter(
     tags=["item_lines"],
 )
 
+
 @router.get("", response_model=list[ItemLineSchema])
 def list_item_lines():
     with get_session_factory()() as session:
@@ -35,6 +36,7 @@ def get_item_line(id: str):
     with get_session_factory()() as session:
         return get_or_404(session, ItemLineModel, item_line_id, "item line")
 
+
 @router.post(
     "", status_code=status.HTTP_201_CREATED, response_model=ItemLineSchema
 )
@@ -44,8 +46,7 @@ def create_item_line(data: ItemLineCreate, response: Response):
         session.add(item_line)
 
         with conflict_on_integrity_error(
-            session,
-            "An item line with this name already exists"
+            session, "An item line with this name already exists"
         ):
             session.commit()
             session.refresh(item_line)
@@ -53,6 +54,7 @@ def create_item_line(data: ItemLineCreate, response: Response):
         response.headers["Location"] = f"/api/v1/item_lines/{item_line.id}"
 
         return item_line
+
 
 @router.put("/{id}", response_model=ItemLineSchema)
 def update_item_line(id: str, data: ItemLineInput):
@@ -81,6 +83,7 @@ def update_item_line(id: str, data: ItemLineInput):
 
         return item_line
 
+
 @router.delete("/{id}")
 def delete_item_line(id: str):
     item_line_id = parse_id(id, "item line")
@@ -98,6 +101,7 @@ def delete_item_line(id: str):
             session.commit()
 
         return {"detail": "Item line deleted successfully"}
+
 
 @router.get("/{id}/items", response_model=list[ItemSchema], tags=["items"])
 def list_item_line_items(id: str):
