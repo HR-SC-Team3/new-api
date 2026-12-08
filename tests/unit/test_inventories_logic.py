@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
@@ -23,8 +25,33 @@ def test_parse_id_rejects_bad_ids_with_400(value):
 
 
 class FakeQuery:
-    def filter(self, *args):
+    def __init__(self, rows=()):
+        self.rows = list(rows)
+        self.orderings = []
+
+    def filter(self, *conditions):
+        for condition in conditions:
+            column = condition.left.key
+            value = condition.right.value
+            self.rows = [
+                row for row in self.rows if getattr(row, column) == value
+            ]
         return self
+
+    def order_by(self, ordering):
+        self.orderings.append(ordering)
+        return self
+
+    def offset(self, amount):
+        self.rows = self.rows[amount:]
+        return self
+
+    def limit(self, amount):
+        self.rows = self.rows[:amount]
+        return self
+
+    def all(self):
+        return self.rows
 
     def first(self):
         return None
@@ -36,6 +63,8 @@ class FakeTestSession:
         self.added = []
         self.deleted = []
         self.rolled_back = False
+        self.inventories = []
+        self.last_query = None
 
     def __enter__(self):
         return self
@@ -72,7 +101,21 @@ class FakeTestSession:
         self.rolled_back = True
 
     def query(self, model):
-        return FakeQuery()
+        self.last_query = FakeQuery(self.inventories)
+        return self.last_query
+
+
+def inventory_row(item_id, location_id, quantity_on_hand=10):
+    return SimpleNamespace(
+        item_id=item_id,
+        location_id=location_id,
+        quantity_on_hand=quantity_on_hand,
+        quantity_expected=5,
+        quantity_ordered=3,
+        quantity_allocated=2,
+        created_at=None,
+        updated_at=None,
+    )
 
 
 def test_check_foreign_key_rejects_invalid_items():
@@ -166,5 +209,127 @@ def test_delete_inventory_twice_returns_404(client):
     client.session.stored = StoredInventory()
     first_response = client.delete("/api/v1/inventories/1/1")
     assert first_response.status_code == 200
+    assert first_response.json() == {
+        "detail": "Inventory has been deleted successfully"
+    }
     second_response = client.delete("/api/v1/inventories/1/1")
     assert second_response.status_code == 404
+
+
+def test_get_inventory_returns_existing_row(client):
+    client.session.stored = inventory_row(1, 1)
+    response = client.get("/api/v1/inventories/1/1")
+    assert response.status_code == 200
+    assert response.json()["item_id"] == 1
+    assert response.json()["location_id"] == 1
+
+
+def test_list_inventories_rejects_invalid_sort_field(client):
+    response = client.get(
+        "/api/v1/inventories", params={"sort_by": "invalid"}
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Invalid sorting field"}
+
+
+@pytest.mark.parametrize("filter_name", ["item_id", "location_id"])
+def test_list_inventories_filters_by_id(client, filter_name):
+    client.session.inventories = [
+        inventory_row(1, 1),
+        inventory_row(1, 2),
+        inventory_row(2, 1),
+    ]
+
+    response = client.get(
+        "/api/v1/inventories", params={filter_name: 1}
+    )
+
+    assert response.status_code == 200
+    assert response.json()
+    assert all(row[filter_name] == 1 for row in response.json())
+
+
+def test_list_inventories_returns_404_with_empty_list(client):
+    client.session.inventories = [inventory_row(1, 1)]
+
+    response = client.get(
+        "/api/v1/inventories", params={"item_id": 2}
+    )
+
+    assert response.status_code == 404
+    assert response.json() == []
+
+
+def test_list_inventories_applies_pagination_and_descending_sort(client):
+    client.session.inventories = [
+        inventory_row(1, 1),
+        inventory_row(2, 2),
+    ]
+
+    response = client.get(
+        "/api/v1/inventories",
+        params={
+            "skip": 1,
+            "limit": 1,
+            "sort_by": "location_id",
+            "sort_order": "desc",
+        },
+    )
+
+    assert response.status_code == 200
+    assert [row["item_id"] for row in response.json()] == [2]
+    assert len(client.session.last_query.orderings) == 1
+
+
+def test_post_updates_existing_inventory(client):
+    client.session.stored = inventory_row(1, 1)
+    data = {
+        "item_id": 1,
+        "location_id": 1,
+        "quantity_on_hand": 20,
+        "quantity_expected": 15,
+        "quantity_ordered": 8,
+        "quantity_allocated": 4,
+    }
+
+    response = client.post("/api/v1/inventories", json=data)
+
+    assert response.status_code == 201
+    assert response.json()["quantity_on_hand"] == 20
+    assert client.session.stored.quantity_on_hand == 20
+
+
+def test_put_inventory_updates_existing_row(client):
+    client.session.stored = inventory_row(1, 1)
+    data = {
+        "item_id": 1,
+        "location_id": 1,
+        "quantity_on_hand": 20,
+        "quantity_expected": 15,
+        "quantity_ordered": 8,
+        "quantity_allocated": 4,
+    }
+
+    response = client.put("/api/v1/inventories/1/1", json=data)
+    assert response.status_code == 200
+    assert response.json()["quantity_on_hand"] == 20
+    assert client.session.stored.quantity_on_hand == 20
+
+
+def test_put_inventory_rejects_mismatched_composite_key(client):
+    client.session.stored = inventory_row(1, 1)
+    data = {
+        "item_id": 2,
+        "location_id": 1,
+        "quantity_on_hand": 10,
+        "quantity_expected": 5,
+        "quantity_ordered": 3,
+        "quantity_allocated": 2,
+    }
+
+    response = client.put("/api/v1/inventories/1/1", json=data)
+    assert response.status_code == 400
+    assert response.json() == {
+        "detail": "The inventory key in the body must match the URL"
+    }
