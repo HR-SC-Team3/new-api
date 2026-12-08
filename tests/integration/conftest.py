@@ -231,7 +231,6 @@ V1_PENDING_FILES = {
     "test_item_lines.py",
     "test_item_types.py",
     "test_locations.py",
-    "test_orders.py",
     "test_shipment.py",
     "test_transfers.py",
     "test_warehouses.py",

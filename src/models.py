@@ -42,8 +42,8 @@ class Timestamps:
     )
 
 
-# Nullability follows api-doc.yml: fields that the *Input schema does not
-# require are nullable, so a create with only the required fields is accepted.
+# Some database columns remain nullable even when request schemas require them;
+# request validation enforces the API contract before persistence.
 
 
 class Warehouse(Timestamps, Base):

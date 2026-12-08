@@ -15,10 +15,13 @@ PositiveInt32 = Annotated[int, Field(gt=0, le=MAX_INT32)]
 Int32 = Annotated[int, Field(ge=-MAX_INT32 - 1, le=MAX_INT32)]
 # item.unit_weight is NUMERIC(8, 3).
 UnitWeight = Annotated[float, Field(ge=0, le=99999.999)]
+OrderUnitPrice = Annotated[float, Field(ge=0, le=99_999_999.99)]
 
 
 class ItemAmount(BaseModel):
     """A `{item_id, amount}` line, embedded in orders and transfers."""
+
+    model_config = ConfigDict(from_attributes=True)
 
     item_id: PositiveInt
     amount: PositiveInt
@@ -118,6 +121,8 @@ class Inventory(BaseModel):
 
 
 class Order(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     created_at: datetime | None = None
     updated_at: datetime | None = None
     id: PositiveInt
@@ -132,6 +137,35 @@ class Order(BaseModel):
     ship_to_client_id: PositiveInt
     bill_to_client_id: PositiveInt
     items: list[ItemAmount]
+
+
+class OrderLineItem(BaseModel):
+    item_id: PositiveInt32
+    amount: PositiveInt32
+
+
+class OrderLineItemInput(BaseModel):
+    item_id: PositiveInt32
+    amount: PositiveInt32
+    unit_price: OrderUnitPrice | None = None
+
+
+class OrderCreate(BaseModel):
+    client_id: PositiveInt32
+    order_date: datetime
+    request_date: datetime
+    reference: str
+    customer_po_number: str
+    order_status: str
+    shipping_notes: str | None = None
+    warehouse_id: PositiveInt32
+    ship_to_client_id: PositiveInt32
+    bill_to_client_id: PositiveInt32
+    items: list[OrderLineItemInput] | None = None
+
+
+class OrderInput(OrderCreate):
+    id: PositiveInt32
 
 
 class Transfer(BaseModel):
@@ -185,6 +219,7 @@ class ItemType(BaseModel):
 
 class Item(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
     id: PositiveInt
     code: str
     description: str | None = None

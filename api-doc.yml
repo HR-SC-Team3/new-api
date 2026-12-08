@@ -986,20 +986,37 @@ paths:
         post:
             tags:
                 - orders
-            summary: Create an order and its line items
+            summary: Create an order with a server-generated id and line items
             requestBody:
                 required: true
                 content:
                     application/json:
                         schema:
-                            $ref: "#/components/schemas/OrderInput"
+                            $ref: "#/components/schemas/OrderCreate"
             responses:
                 "201":
                     description: Created
+                    headers:
+                        Location:
+                            description: URL of the newly created order.
+                            schema:
+                                type: string
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Order"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "409":
+                    description: Database constraint conflict; request id values are ignored.
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
     /orders/{id}:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -1018,13 +1035,17 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
         put:
             tags:
                 - orders
             summary: Replace order fields
             description: >-
-                Replaces the order record itself. If the body includes items they are
-                applied via the same reconciliation as PUT /orders/{id}/items.
+                Updates order fields. If the body includes items, it replaces all
+                existing line items.
             requestBody:
                 required: true
                 content:
@@ -1038,10 +1059,23 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
         delete:
             tags:
                 - orders
             summary: Delete an order and its line items
+            description: >-
+                Deletes the order and its line items. Existing shipments are retained
+                with their order_id cleared.
             responses:
                 "200":
                     description: OK
@@ -1049,6 +1083,12 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
     /orders/{id}/items:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -1064,19 +1104,22 @@ paths:
                             schema:
                                 type: array
                                 items:
-                                    $ref: "#/components/schemas/OrderLineItem"
+                                    $ref: "#/components/schemas/OrderLineItemSummary"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
         put:
             tags:
                 - orders
             summary: Replace line items for an order
             description: >-
-                Diffs old vs. new amounts per item_id and pushes the delta into
-                Inventories.quantity_allocated on the inventory row with the most stock
-                on hand for that item, clamped at 0.
+                Replaces all existing line items. Each item_id must identify an
+                existing item, and each item_id may occur only once.
             requestBody:
                 required: true
                 content:
@@ -1092,6 +1135,16 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
     /clients:
         get:
             tags:
@@ -2020,15 +2073,42 @@ components:
                     type: integer
                 amount:
                     type: integer
+                unit_price:
+                    type: number
+                    nullable: true
+            required:
+                - item_id
+                - amount
+        OrderLineItemSummary:
+            type: object
+            properties:
+                item_id:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                amount:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+            required:
+                - item_id
+                - amount
         OrderLineItemInput:
             type: object
             properties:
                 item_id:
                     type: integer
+                    minimum: 1
+                    maximum: 2147483647
                 amount:
                     type: integer
+                    minimum: 1
+                    maximum: 2147483647
                 unit_price:
                     type: number
+                    minimum: 0
+                    maximum: 99999999.99
+                    nullable: true
             required:
                 - item_id
                 - amount
@@ -2037,8 +2117,12 @@ components:
             properties:
                 id:
                     type: integer
+                    minimum: 1
+                    maximum: 2147483647
                 client_id:
                     type: integer
+                    minimum: 1
+                    maximum: 2147483647
                 order_date:
                     type: string
                     format: date-time
@@ -2075,13 +2159,27 @@ components:
                     type: array
                     items:
                         $ref: "#/components/schemas/OrderLineItem"
-        OrderInput:
+            required:
+                - id
+                - client_id
+                - order_date
+                - request_date
+                - reference
+                - customer_po_number
+                - order_status
+                - shipping_notes
+                - warehouse_id
+                - ship_to_client_id
+                - bill_to_client_id
+                - items
+        OrderCreate:
             type: object
+            description: The server generates the order id; any supplied id is ignored.
             properties:
-                id:
-                    type: integer
                 client_id:
                     type: integer
+                    minimum: 1
+                    maximum: 2147483647
                 order_date:
                     type: string
                     format: date-time
@@ -2105,12 +2203,68 @@ components:
                     type: integer
                 items:
                     type: array
+                    nullable: true
+                    items:
+                        $ref: "#/components/schemas/OrderLineItemInput"
+            required:
+                - client_id
+                - order_date
+                - request_date
+                - reference
+                - customer_po_number
+                - order_status
+                - warehouse_id
+                - ship_to_client_id
+                - bill_to_client_id
+        OrderInput:
+            type: object
+            properties:
+                id:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                client_id:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                order_date:
+                    type: string
+                    format: date-time
+                request_date:
+                    type: string
+                    format: date-time
+                reference:
+                    type: string
+                customer_po_number:
+                    type: string
+                order_status:
+                    type: string
+                shipping_notes:
+                    type: string
+                    nullable: true
+                warehouse_id:
+                    type: integer
+                ship_to_client_id:
+                    type: integer
+                bill_to_client_id:
+                    type: integer
+                items:
+                    type: array
+                    nullable: true
                     items:
                         $ref: "#/components/schemas/OrderLineItemInput"
                     description: Only read on POST /orders and on PUT /orders/{id} when present.
             required:
                 - id
                 - client_id
+                - order_date
+                - request_date
+                - reference
+                - customer_po_number
+                - order_status
+                - warehouse_id
+                - ship_to_client_id
+                - bill_to_client_id
         ShipmentLineItem:
             type: object
             properties:
