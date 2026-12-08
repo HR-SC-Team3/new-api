@@ -1067,14 +1067,27 @@ paths:
                 content:
                     application/json:
                         schema:
-                            $ref: "#/components/schemas/ClientInput"
+                            $ref: "#/components/schemas/ClientCreate"
             responses:
                 "201":
                     description: Created
+                    headers:
+                        Location:
+                            schema:
+                                type: string
+                            description: Path of the new client, /api/v1/clients/{id}.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Client"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
     /clients/{id}:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -1093,10 +1106,15 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
         put:
             tags:
                 - clients
             summary: Replace a client
+            description: The id in the body must match the id in the path.
             requestBody:
                 required: true
                 content:
@@ -1106,10 +1124,22 @@ paths:
             responses:
                 "200":
                     description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Client"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
         delete:
             tags:
                 - clients
@@ -1121,6 +1151,12 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
     /clients/{id}/orders:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -1142,6 +1178,10 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
     /shipments:
         get:
             tags:
@@ -1860,27 +1900,71 @@ components:
                     type: string
                 address:
                     type: string
+                    nullable: true
                 city:
                     type: string
+                    nullable: true
                 zip_code:
                     type: string
+                    nullable: true
                 province:
                     type: string
+                    nullable: true
                 country:
                     type: string
+                    nullable: true
                 contact_name:
                     type: string
+                    nullable: true
                 contact_phone:
                     type: string
+                    nullable: true
                 contact_email:
                     type: string
                     format: email
+                    nullable: true
                 created_at:
                     type: string
                     format: date-time
                 updated_at:
                     type: string
                     format: date-time
+            required:
+                - id
+                - name
+        ClientCreate:
+            type: object
+            description: Any id supplied in the body is ignored; the server generates it.
+            properties:
+                name:
+                    type: string
+                address:
+                    type: string
+                    nullable: true
+                city:
+                    type: string
+                    nullable: true
+                zip_code:
+                    type: string
+                    nullable: true
+                province:
+                    type: string
+                    nullable: true
+                country:
+                    type: string
+                    nullable: true
+                contact_name:
+                    type: string
+                    nullable: true
+                contact_phone:
+                    type: string
+                    nullable: true
+                contact_email:
+                    type: string
+                    format: email
+                    nullable: true
+            required:
+                - name
         ClientInput:
             type: object
             properties:
@@ -1890,21 +1974,29 @@ components:
                     type: string
                 address:
                     type: string
+                    nullable: true
                 city:
                     type: string
+                    nullable: true
                 zip_code:
                     type: string
+                    nullable: true
                 province:
                     type: string
+                    nullable: true
                 country:
                     type: string
+                    nullable: true
                 contact_name:
                     type: string
+                    nullable: true
                 contact_phone:
                     type: string
+                    nullable: true
                 contact_email:
                     type: string
                     format: email
+                    nullable: true
             required:
                 - id
                 - name
@@ -1915,6 +2007,9 @@ components:
                     type: integer
                 amount:
                     type: integer
+                unit_price:
+                    type: number
+                    nullable: true
         OrderLineItemInput:
             type: object
             properties:
