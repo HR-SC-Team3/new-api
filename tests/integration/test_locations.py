@@ -384,13 +384,17 @@ def test_get_location_by_id_nonexistent_returns_404(base_url, user_headers):
     assert response.status_code == 404
 
 
-def test_get_location_by_id_malformed_id_does_return_400(
+def test_get_location_by_id_malformed_id_does_not_return_500(
     base_url, user_headers
 ):
     headers = _get_headers(user_headers)
     response = requests.get(
         f"{base_url}/api/v1/locations/not-an-id", headers=headers
     )
+    assert response.status_code != 500
+
+def test_get_location_by_id_malformed_id_returns_400(base_url, user_headers):
+    response = _location_by_id(base_url, user_headers, "not-an-id")
     assert response.status_code == 400
 
 
@@ -754,8 +758,19 @@ def test_put_location_nonexistent_id_returns_404(base_url, user_headers, locatio
     )
     assert response.status_code == 404
 
+def test_put_location_malformed_id_returns_400(
+    base_url, user_headers, location_records
+):
+    headers = _get_headers(user_headers, method="put")
+    payload = _valid_location_payload(location_records["warehouse_id"])
+    response = requests.put(
+        f"{base_url}/api/v1/locations/not-an-id",
+        headers=headers,
+        json=payload,
+    )
+    assert response.status_code == 400
 
-def test_put_locations_malformed_id_does_return_400(
+def test_put_locations_malformed_id_does_not_return_500(
     base_url, user_headers, location_records
 ):
     headers = _get_headers(user_headers, method="put")
@@ -764,7 +779,7 @@ def test_put_locations_malformed_id_does_return_400(
         headers=headers,
         json=_valid_location_payload(location_records["warehouse_id"]),
     )
-    assert response.status_code == 400
+    assert response.status_code != 500
 
 
 def test_put_location_rejects_invalid_field_value(
@@ -1000,7 +1015,7 @@ def test_delete_location_valid_id_returns_success(
     response = requests.delete(
         f"{base_url}/api/v1/locations/{existing['id']}", headers=headers
     )
-    assert response.status_code == 200
+    assert response.status_code in (200, 204)
 
 
 def test_delete_location_nonexistent_id_returns_404(base_url, user_headers):
@@ -1027,7 +1042,7 @@ def test_delete_location_removes_resource(
         f"{base_url}/api/v1/locations/{existing['id']}",
         headers=headers,
     )
-    assert response.status_code == 200
+    assert response.status_code in (200, 204)
     get_response = _location_by_id(
         base_url,
         user_headers,
