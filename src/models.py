@@ -3,6 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from dotenv import load_dotenv
+
 from sqlalchemy import DateTime, ForeignKey, Numeric, create_engine, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -14,9 +15,7 @@ class Base(DeclarativeBase):
 
 def get_engine(url=None):
     load_dotenv()
-    url = url or os.environ["DATABASE_URL"].replace(
-        "postgresql://", "postgresql+psycopg://", 1
-    )
+    url = url or os.environ["DATABASE_URL"].replace("postgresql://", "postgresql+psycopg://", 1)
     return create_engine(url)
 
 
@@ -25,9 +24,9 @@ def pk():
 
 
 def fk(target, ondelete=None):
-    """Foreign key with an index. Nullable or not follows the
-    Mapped[...] annotation. ondelete=None means the database default
-    (NO ACTION): a parent that still has children cannot be deleted."""
+    """Foreign key with an index. Nullable or not follows the Mapped[...] annotation.
+    ondelete=None means the database default (NO ACTION): a parent that still has
+    children cannot be deleted."""
     return mapped_column(ForeignKey(target, ondelete=ondelete), index=True)
 
 
@@ -35,9 +34,7 @@ class Timestamps:
     """Set by the database when the API does not send them."""
 
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(
-        server_default=func.now(), onupdate=func.now()
-    )
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
 
 # Some database columns remain nullable even when request schemas require them;
@@ -78,7 +75,7 @@ class Location(Timestamps, Base):
 class Supplier(Timestamps, Base):
     __tablename__ = "supplier"
     id: Mapped[int] = pk()
-    code: Mapped[str]
+    code: Mapped[str] = mapped_column(unique=True)
     name: Mapped[str]
     address: Mapped[str | None]
     city: Mapped[str | None]
@@ -159,12 +156,8 @@ class Item(Timestamps, Base):
 
 class Inventory(Timestamps, Base):
     __tablename__ = "inventory"
-    item_id: Mapped[int] = mapped_column(
-        ForeignKey("item.id"), primary_key=True
-    )
-    location_id: Mapped[int] = mapped_column(
-        ForeignKey("location.id"), primary_key=True, index=True
-    )
+    item_id: Mapped[int] = mapped_column(ForeignKey("item.id"), primary_key=True)
+    location_id: Mapped[int] = mapped_column(ForeignKey("location.id"), primary_key=True, index=True)
     quantity_on_hand: Mapped[int | None]
     quantity_expected: Mapped[int | None]
     quantity_ordered: Mapped[int | None]
