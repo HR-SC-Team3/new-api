@@ -605,26 +605,47 @@ def test_post_location_rejects_invalid_field_type(
 def test_post_location_duplicate_id_is_handled(
     base_url, user_headers, location_records
 ):
-
     existing = _first_location(
         base_url, user_headers, location_records["location_id"]
     )
-    headers = _get_headers(
-        user_headers,
-        method="post",
-    )
+    headers = _get_headers(user_headers, method="post")
     payload = _valid_location_payload(location_records["warehouse_id"])
     payload["id"] = existing["id"]
+
     response = requests.post(
         f"{base_url}/api/v1/locations",
         headers=headers,
         json=payload,
     )
-    assert response.status_code in (
-        400,
-        409,
-        422,
+    assert response.status_code in (400, 409, 422)
+
+    duplicate_code_payload = _valid_location_payload(
+        location_records["warehouse_id"]
     )
+    duplicate_code_payload["id"] = (
+        uuid.uuid4().int % 2_000_000_000 + 1
+    )
+    first_code_response = requests.post(
+        f"{base_url}/api/v1/locations",
+        headers=headers,
+        json=duplicate_code_payload,
+    )
+    assert first_code_response.status_code == 201
+    first_location = first_code_response.json()
+    location_records["track_created"](first_location["id"])
+
+    duplicate_code_payload["id"] += 1
+    second_code_response = requests.post(
+        f"{base_url}/api/v1/locations",
+        headers=headers,
+        json=duplicate_code_payload,
+    )
+    assert second_code_response.status_code == 201
+    second_location = second_code_response.json()
+    location_records["track_created"](second_location["id"])
+
+    assert first_location["code"] == second_location["code"]
+    assert first_location["id"] != second_location["id"]
 
 
 def test_post_location_unexpected_field_is_handled_consistently(

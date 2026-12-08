@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
@@ -24,14 +26,18 @@ def test_parse_id_rejects_bad_ids_with_400(value):
 
 
 class FakeQuery:
+    def __init__(self, rows=()):
+        self.rows = list(rows)
+
     def filter(self, *args):
         return self
 
-    def order_by(self, *args):
+    def order_by(self, column):
+        self.rows.sort(key=lambda row: getattr(row, column.key))
         return self
 
     def all(self):
-        return []
+        return self.rows
 
     def first(self):
         return None
@@ -43,6 +49,7 @@ class FakeTestSession:
         self.added = []
         self.deleted = []
         self.rolled_back = False
+        self.locations = []
 
     def __enter__(self):
         return self
@@ -66,7 +73,8 @@ class FakeTestSession:
         pass
 
     def refresh(self, row):
-        row.id = 42
+        if row in self.added:
+            row.id = 42
 
     def delete(self, row):
         self.deleted.append(row)
@@ -76,7 +84,18 @@ class FakeTestSession:
         self.rolled_back = True
 
     def query(self, model):
-        return FakeQuery()
+        return FakeQuery(self.locations)
+
+
+def location_row(location_id, code="LOC001", name="Main Storage"):
+    return SimpleNamespace(
+        id=location_id,
+        warehouse_id=1,
+        code=code,
+        name=name,
+        created_at=None,
+        updated_at=None,
+    )
 
 
 def test_check_foreign_keys_rejects_invalid_warehouse():
@@ -159,6 +178,18 @@ def test_get_location_returns_404_for_unknown_id(client):
     assert response.status_code == 404
 
 
+def test_list_locations_returns_locations_ordered_by_id(client):
+    client.session.locations = [
+        location_row(2, code="LOC002"),
+        location_row(1, code="LOC001"),
+    ]
+
+    response = client.get("/api/v1/locations")
+
+    assert response.status_code == 200
+    assert [row["id"] for row in response.json()] == [1, 2]
+
+
 def test_put_location_returns_404_for_unknown_id(client):
     data = {
         "id": 999,
@@ -193,6 +224,25 @@ def test_put_location_rejects_mismatched_ids(client):
     assert response.json()["detail"] == (
         "The location id in the body must match the URL"
     )
+
+
+def test_put_location_updates_existing_location(client):
+    stored = location_row(1)
+    client.session.stored = stored
+    data = {
+        "id": 1,
+        "warehouse_id": 1,
+        "code": "LOC002",
+        "name": "Updated Storage",
+    }
+
+    response = client.put("/api/v1/locations/1", json=data)
+
+    assert response.status_code == 200
+    assert response.json()["code"] == "LOC002"
+    assert response.json()["name"] == "Updated Storage"
+    assert stored.code == "LOC002"
+    assert stored.name == "Updated Storage"
 
 
 def test_delete_location_returns_404_for_unknown_id(client):
