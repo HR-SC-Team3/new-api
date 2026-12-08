@@ -1,4 +1,5 @@
 from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi.responses import JSONResponse
 
 from db import get_session_factory
 from models import (
@@ -100,7 +101,7 @@ def list_inventories(
 
         inventory = query.offset(skip).limit(limit).all()
         if not inventory:
-            raise HTTPException(status_code=404, detail="No inventory found")
+            return JSONResponse(status_code=404, content=[])
         return [inventory_response(row) for row in inventory]
 
 
@@ -124,13 +125,19 @@ def get_inventory(item_id: str, location_id: str):
 def create_inventory(data: InventoryInput, response: Response):
     with get_session_factory()() as session:
         check_foreign_key(session, data)
-        check_duplicate_inventory(session, data)
-        inventory = InventoryModel(**data.model_dump())
+        key = (data.item_id, data.location_id)
+        inventory = session.get(InventoryModel, key)
+        if inventory is not None:
+            for field, value in data.model_dump().items():
+                setattr(inventory, field, value)
+        else:
+            inventory = InventoryModel(**data.model_dump())
+            session.add(inventory)
         with conflict_on_integrity_error(
             session,
-            "Could not create inventory because of a database constraint",
+            "Could not create or update inventory "
+            "because of a database constraint",
         ):
-            session.add(inventory)
             session.commit()
             session.refresh(inventory)
         response.headers["Location"] = (

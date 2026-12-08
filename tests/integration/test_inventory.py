@@ -175,11 +175,6 @@ def test_get_inventories_supports_sorting(base_url, user_headers):
     assert ids == sorted(ids, reverse=True)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="An empty inventory result should return 404.",
-)
 def test_get_inventories_empty_result_returns_404(base_url, user_headers):
     headers = user_headers(app="smartglass_reader")
     response = requests.get(
@@ -361,7 +356,7 @@ def test_post_inventory_is_immediately_retrievable(
     assert created["quantity_allocated"] == 10
 
 
-def test_post_inventory_existing_pair_returns_409(
+def test_post_inventory_existing_pair_is_upserted(
     base_url, user_headers, preserve_data_files
 ):
     preserve_data_files("inventory.json")
@@ -384,7 +379,7 @@ def test_post_inventory_existing_pair_returns_409(
         json=payload,
     )
 
-    assert response.status_code == 409
+    assert response.status_code == 201
 
     # get everything again
     get_headers = _get_headers(user_headers)
