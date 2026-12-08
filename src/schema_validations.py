@@ -61,7 +61,6 @@ class LocationInput(LocationCreate):
     id: PositiveInt32
 
 
-
 class Supplier(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None

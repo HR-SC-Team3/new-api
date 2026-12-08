@@ -4,15 +4,16 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from routers import locations
-from schema_validations import LocationCreate, LocationInput, MAX_INT32
+from schema_validations import MAX_INT32, LocationCreate, LocationInput
+
 
 @pytest.mark.parametrize("value", ["1", "42", str(MAX_INT32)])
 def test_parse_id_accepts_valid_ids(value):
     assert locations.parse_id(value, "location") == int(value)
 
+
 @pytest.mark.parametrize(
-    "value",
-    ["0", "-1", str(MAX_INT32 + 1), "abc", "", "1.5"]
+    "value", ["0", "-1", str(MAX_INT32 + 1), "abc", "", "1.5"]
 )
 def test_parse_id_rejects_bad_ids_with_400(value):
     with pytest.raises(HTTPException) as error:
@@ -20,6 +21,7 @@ def test_parse_id_rejects_bad_ids_with_400(value):
 
     assert error.value.status_code == 400
     assert error.value.detail == "Invalid location ID"
+
 
 class FakeQuery:
     def filter(self, *args):
@@ -33,6 +35,7 @@ class FakeQuery:
 
     def first(self):
         return None
+
 
 class FakeTestSession:
     def __init__(self, stored=None):
@@ -51,10 +54,7 @@ class FakeTestSession:
         if model.__name__ == "Warehouse":
             return object()
 
-        if (
-            self.stored is not None
-            and self.stored.id == key
-        ):
+        if self.stored is not None and self.stored.id == key:
             return self.stored
 
         return None
@@ -78,22 +78,20 @@ class FakeTestSession:
     def query(self, model):
         return FakeQuery()
 
+
 def test_check_foreign_keys_rejects_invalid_warehouse():
     class InvalidSession:
         def get(self, model, key):
             return None
 
-    data = LocationCreate(
-        warehouse_id=1,
-        code="LOC001",
-        name="Main Storage"
-    )
+    data = LocationCreate(warehouse_id=1, code="LOC001", name="Main Storage")
 
     with pytest.raises(HTTPException) as error:
         locations.check_foreign_keys(InvalidSession(), data)
 
     assert error.value.status_code == 400
     assert error.value.detail == "Invalid warehouse id"
+
 
 def test_get_location_returns_location(client):
     class StoredLocation:
@@ -112,25 +110,22 @@ def test_get_location_returns_location(client):
     assert response.json()["code"] == "LOC001"
     assert response.json()["name"] == "Main Storage"
 
+
 def test_location_create_requires_fields():
     with pytest.raises(ValidationError):
         LocationCreate()
 
+
 def test_location_input_requires_id():
     with pytest.raises(ValidationError):
-        LocationInput(
-            warehouse_id=1,
-            code="LOC001",
-            name="Main Storage"
-        )
+        LocationInput(warehouse_id=1, code="LOC001", name="Main Storage")
+
 
 @pytest.fixture
 def client(monkeypatch):
-    session= FakeTestSession()
+    session = FakeTestSession()
     monkeypatch.setattr(
-        locations,
-        "get_session_factory",
-        lambda: lambda: session
+        locations, "get_session_factory", lambda: lambda: session
     )
 
     app = FastAPI()
@@ -139,12 +134,13 @@ def client(monkeypatch):
     test_client.session = session
     return test_client
 
+
 def test_post_creates_location(client):
     data = {
         "id": 1,
         "warehouse_id": 1,
         "code": "LOC001",
-        "name": "Main Storage"
+        "name": "Main Storage",
     }
 
     response = client.post("/api/v1/locations", json=data)
@@ -156,21 +152,24 @@ def test_post_creates_location(client):
     assert response.json()["id"] == 42
     assert response.headers["Location"] == "/api/v1/locations/42"
 
+
 def test_get_location_returns_404_for_unknown_id(client):
     response = client.get("/api/v1/locations/999")
 
     assert response.status_code == 404
+
 
 def test_put_location_returns_404_for_unknown_id(client):
     data = {
         "id": 999,
         "warehouse_id": 1,
         "code": "LOC001",
-        "name": "Main Storage"
+        "name": "Main Storage",
     }
 
     response = client.put("/api/v1/locations/999", json=data)
     assert response.status_code == 404
+
 
 def test_put_location_rejects_mismatched_ids(client):
     class StoredLocation:
@@ -185,7 +184,7 @@ def test_put_location_rejects_mismatched_ids(client):
         "id": 2,
         "warehouse_id": 1,
         "code": "LOC001",
-        "name": "Main Storage"
+        "name": "Main Storage",
     }
 
     response = client.put("/api/v1/locations/1", json=data)
@@ -200,6 +199,7 @@ def test_delete_location_returns_404_for_unknown_id(client):
     response = client.delete("/api/v1/locations/999")
     assert response.status_code == 404
 
+
 def test_delete_location_twice_returns_404(client):
     class StoredLocation:
         id = 1
@@ -210,9 +210,7 @@ def test_delete_location_twice_returns_404(client):
     client.session.stored = StoredLocation()
     first_response = client.delete("/api/v1/locations/1")
     assert first_response.status_code == 200
-    assert first_response.json()["detail"] == (
-        "Location deleted successfully"
-    )
+    assert first_response.json()["detail"] == ("Location deleted successfully")
 
     second_response = client.delete("/api/v1/locations/1")
 
