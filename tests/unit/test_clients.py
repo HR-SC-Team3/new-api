@@ -50,6 +50,7 @@ class FakeSession:
         self.added = []
         self.rowcounts = []
         self.execute_error = None
+        self.commit_error = None
         self.commits = 0
         self.rolled_back = False
 
@@ -77,6 +78,8 @@ class FakeSession:
 
     def commit(self):
         self.commits += 1
+        if self.commit_error is not None:
+            raise self.commit_error
 
     def refresh(self, row):
         row.id = 42
@@ -124,6 +127,35 @@ def test_post_client_requires_all_client_fields(api):
     response = client.post("/api/v1/clients", json=payload)
 
     assert response.status_code == 422
+
+
+def test_post_client_returns_409_when_database_constraint_rejects_it(api):
+    client, session = api
+    session.commit_error = IntegrityError("insert", {}, Exception())
+
+    response = client.post("/api/v1/clients", json=_client_payload())
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "Could not create client because of a database constraint"
+    )
+    assert session.rolled_back
+
+
+def test_get_clients_returns_all_clients(api):
+    client, session = api
+    session.rows[ClientModel] = [
+        ClientModel(id=5, **_client_payload()),
+        ClientModel(id=6, **{**_client_payload(), "name": "Second client"}),
+    ]
+
+    response = client.get("/api/v1/clients")
+
+    assert response.status_code == 200
+    assert [row["name"] for row in response.json()] == [
+        "New client",
+        "Second client",
+    ]
 
 
 def test_get_client_rejects_malformed_id_with_400(api):
@@ -235,3 +267,13 @@ def test_get_client_orders_returns_404_for_unknown_client(api):
     response = client.get("/api/v1/clients/42/orders")
 
     assert response.status_code == 404
+
+
+def test_get_client_orders_returns_empty_list_when_no_orders_exist(api):
+    client, session = api
+    session.stored = ClientModel(id=5, name="Client")
+
+    response = client.get("/api/v1/clients/5/orders")
+
+    assert response.status_code == 200
+    assert response.json() == []

@@ -40,9 +40,13 @@ def get_client(id: str):
 def create_client(data: ClientCreate, response: Response):
     with get_session_factory()() as session:
         client = ClientModel(**data.model_dump())
-        session.add(client)
-        session.commit()
-        session.refresh(client)
+        with conflict_on_integrity_error(
+            session,
+            "Could not create client because of a database constraint",
+        ):
+            session.add(client)
+            session.commit()
+            session.refresh(client)
 
         response.headers["Location"] = f"/api/v1/clients/{client.id}"
         return client
