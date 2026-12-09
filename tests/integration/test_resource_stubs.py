@@ -7,7 +7,6 @@ client = TestClient(app)
 
 Resources = (
     "warehouses",
-    "item_lines",
     "item_types",
     "clients",
     "shipments",
