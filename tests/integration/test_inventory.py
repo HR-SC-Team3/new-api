@@ -356,56 +356,52 @@ def test_post_inventory_is_immediately_retrievable(
     assert created["quantity_allocated"] == 10
 
 
-def test_post_inventory_existing_pair_is_upserted(
+def test_post_inventory_existing_pair_returns_409_without_changing_row(
     base_url, user_headers, preserve_data_files
 ):
     preserve_data_files("inventory.json")
-    # get the first inventory
-    existing = _first_inventory(base_url, user_headers)
     post_headers = _get_headers(user_headers, method="post")
-    # make the exact same data in post
-    payload = {
-        "item_id": existing["item_id"],
-        "location_id": existing["location_id"],
+    item_id, location_id = _unused_inventory_pair(base_url, user_headers)
+    original = {
+        "item_id": item_id,
+        "location_id": location_id,
         "quantity_on_hand": 100,
         "quantity_expected": 50,
         "quantity_ordered": 25,
         "quantity_allocated": 10,
     }
-    # post it into the api
+    first_response = requests.post(
+        f"{base_url}/api/v1/inventories",
+        headers=post_headers,
+        json=original,
+    )
+    assert first_response.status_code == 201
+
+    duplicate = {**original, "quantity_on_hand": 200}
     response = requests.post(
         f"{base_url}/api/v1/inventories",
         headers=post_headers,
-        json=payload,
+        json=duplicate,
     )
+    assert response.status_code == 409
 
-    assert response.status_code == 201
-
-    # get everything again
     get_headers = _get_headers(user_headers)
     get_response = requests.get(
-        f"{base_url}/api/v1/inventories", headers=get_headers
+        f"{base_url}/api/v1/inventories/"
+        f"{item_id}/{location_id}",
+        headers=get_headers,
     )
     assert get_response.status_code == 200
-
-    # get the json
-    inventories = get_response.json()
-
-    # now to find the matching item and where the location is
-    matching = [
-        inventory
-        for inventory in inventories
-        if inventory["item_id"] == existing["item_id"]
-        and inventory["location_id"] == existing["location_id"]
-    ]
-
-    # to check everything if it matches or not
-    assert len(matching) == 1
-
-    assert matching[0]["quantity_on_hand"] == 100
-    assert matching[0]["quantity_expected"] == 50
-    assert matching[0]["quantity_ordered"] == 25
-    assert matching[0]["quantity_allocated"] == 10
+    stored = get_response.json()
+    quantity_fields = (
+        "quantity_on_hand",
+        "quantity_expected",
+        "quantity_ordered",
+        "quantity_allocated",
+    )
+    assert tuple(stored[field] for field in quantity_fields) == tuple(
+        original[field] for field in quantity_fields
+    )
 
 
 @pytest.mark.parametrize(

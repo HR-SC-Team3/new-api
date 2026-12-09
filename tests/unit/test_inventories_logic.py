@@ -276,7 +276,7 @@ def test_list_inventories_applies_pagination_and_descending_sort(client):
     assert len(client.session.last_query.orderings) == 1
 
 
-def test_post_updates_existing_inventory(client):
+def test_post_existing_inventory_returns_409_without_changing_row(client):
     client.session.stored = inventory_row(1, 1)
     data = {
         "item_id": 1,
@@ -289,9 +289,12 @@ def test_post_updates_existing_inventory(client):
 
     response = client.post("/api/v1/inventories", json=data)
 
-    assert response.status_code == 201
-    assert response.json()["quantity_on_hand"] == 20
-    assert client.session.stored.quantity_on_hand == 20
+    assert response.status_code == 409
+    assert client.session.stored.quantity_on_hand == 10
+    assert client.session.stored.quantity_expected == 5
+    assert client.session.stored.quantity_ordered == 3
+    assert client.session.stored.quantity_allocated == 2
+    assert client.session.added == []
 
 
 def test_put_inventory_updates_existing_row(client):
