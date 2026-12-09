@@ -162,10 +162,27 @@ paths:
             responses:
                 "201":
                     description: Created
+                    headers:
+                        Location:
+                            schema:
+                                type: string
+                            description: Path of the new location, /api/v1/locations/{id}.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Location"
+                "400":
+                    description: Invalid warehouse ID
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "409":
+                    description: Location already exists or violates a database constraint
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
     /locations/{id}:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -180,10 +197,14 @@ paths:
                         application/json:
                             schema:
                                 $ref: "#/components/schemas/Location"
+                "400":
+                    description: Invalid location ID
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "404":
+                    description: Location not found
         put:
             tags:
                 - locations
@@ -197,10 +218,24 @@ paths:
             responses:
                 "200":
                     description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Location"
+                "400":
+                    description:  Invalid location ID, mismatched body ID, or invalid warehouse ID
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "404":
+                    description: Location not found
+                "409":
+                    description: Location violates a database constraint
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
         delete:
             tags:
                 - locations
@@ -208,10 +243,16 @@ paths:
             responses:
                 "200":
                     description: OK
+                "400":
+                    description: Invalid location ID
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "404":
+                    description: Location not found
+                "409":
+                    description: Location violates a database constraint
     /items:
         get:
             tags:
@@ -1771,6 +1812,7 @@ components:
                 - id
                 - warehouse_id
                 - code
+                - name
         TaxonomyEntry:
             description: Shape shared by item_lines, item_groups and item_types.
             type: object

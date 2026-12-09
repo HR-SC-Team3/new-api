@@ -45,12 +45,23 @@ class Warehouse(BaseModel):
 
 
 class Location(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     created_at: datetime | None = None
     updated_at: datetime | None = None
     id: PositiveInt
     warehouse_id: PositiveInt
     code: str
     name: str
+
+
+class LocationCreate(BaseModel):
+    warehouse_id: PositiveInt32
+    code: str
+    name: str
+
+
+class LocationInput(LocationCreate):
+    id: PositiveInt32
 
 
 class Supplier(BaseModel):
