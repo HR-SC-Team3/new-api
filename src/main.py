@@ -17,8 +17,12 @@ def custom_openapi() -> dict:
     """Add an API key scheme so Swagger UI shows an Authorize button."""
     if app.openapi_schema:
         return app.openapi_schema
-    schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
-    schema.setdefault("components", {}).setdefault("securitySchemes", {})["ApiKeyAuth"] = {
+    schema = get_openapi(
+        title=app.title, version=app.version, routes=app.routes
+    )
+    schema.setdefault("components", {}).setdefault("securitySchemes", {})[
+        "ApiKeyAuth"
+    ] = {
         "type": "apiKey",
         "in": "header",
         "name": API_KEY_HEADER,
