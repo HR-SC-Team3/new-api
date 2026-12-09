@@ -1,29 +1,111 @@
-from fastapi import APIRouter, status
-from routers.stub_helpers import NOT_IMPLEMENTED, _not_implemented
-from schema_validations import Warehouse as WarehouseSchema
+from fastapi import APIRouter, HTTPException, Response, status
+
+from db import get_session_factory
+from models import Location as LocationModel, Warehouse as WarehouseModel
+from routers.common import (
+    conflict_on_integrity_error,
+    get_or_404,
+    parse_id,
+)
+from schema_validations import (
+    Location as LocationSchema,
+    Warehouse as WarehouseSchema,
+    WarehouseCreate,
+    WarehouseInput,
+)
 
 router = APIRouter(prefix="/api/v1/warehouses", tags=["warehouses"])
 
-@router.get("", response_model=list[WarehouseSchema], responses=NOT_IMPLEMENTED)
+DUPLICATE_CODE = "A warehouse with this code already exists"
+
+
+@router.get("", response_model=list[WarehouseSchema])
 def list_warehouses():
-    _not_implemented()
+    with get_session_factory()() as session:
+        return session.query(WarehouseModel).order_by(WarehouseModel.id).all()
 
-@router.get("/{id}", response_model=WarehouseSchema, responses=NOT_IMPLEMENTED)
-def get_warehouse(id: int):
-    _not_implemented()
 
-@router.post("", status_code=status.HTTP_201_CREATED, responses=NOT_IMPLEMENTED,)
-def create_warehouse(data: dict):
-    _not_implemented()
+@router.get("/{id}", response_model=WarehouseSchema)
+def get_warehouse(id: str):
+    warehouse_id = parse_id(id, "warehouse")
 
-@router.put("/{id}", responses=NOT_IMPLEMENTED)
-def update_warehouse(id: int, data: dict):
-    _not_implemented()
+    with get_session_factory()() as session:
+        return get_or_404(session, WarehouseModel, warehouse_id, "warehouse")
 
-@router.delete("/{id}", responses=NOT_IMPLEMENTED)
-def delete_warehouse(id: int):
-    _not_implemented()
 
-@router.get("/{id}/locations", responses=NOT_IMPLEMENTED)
-def list_warehouse_locations(id: int):
-    _not_implemented()
+@router.post(
+    "", status_code=status.HTTP_201_CREATED, response_model=WarehouseSchema
+)
+def create_warehouse(data: WarehouseCreate, response: Response):
+    with get_session_factory()() as session:
+        warehouse = WarehouseModel(**data.model_dump())
+        session.add(warehouse)
+
+        with conflict_on_integrity_error(session, DUPLICATE_CODE):
+            session.commit()
+            session.refresh(warehouse)
+
+        response.headers["Location"] = f"/api/v1/warehouses/{warehouse.id}"
+
+        return warehouse
+
+
+@router.put("/{id}", response_model=WarehouseSchema)
+def update_warehouse(id: str, data: WarehouseInput):
+    warehouse_id = parse_id(id, "warehouse")
+
+    with get_session_factory()() as session:
+        warehouse = get_or_404(
+            session, WarehouseModel, warehouse_id, "warehouse"
+        )
+
+        if data.id is not None and data.id != warehouse_id:
+            raise HTTPException(
+                status_code=400,
+                detail="The warehouse ID in the body must match the URL",
+            )
+
+        for field, value in data.model_dump(exclude={"id"}).items():
+            setattr(warehouse, field, value)
+
+        with conflict_on_integrity_error(session, DUPLICATE_CODE):
+            session.commit()
+            session.refresh(warehouse)
+
+        return warehouse
+
+
+@router.delete("/{id}")
+def delete_warehouse(id: str):
+    warehouse_id = parse_id(id, "warehouse")
+
+    with get_session_factory()() as session:
+        warehouse = get_or_404(
+            session, WarehouseModel, warehouse_id, "warehouse"
+        )
+
+        with conflict_on_integrity_error(
+            session,
+            "Cannot delete warehouse because locations still reference it",
+        ):
+            session.delete(warehouse)
+            session.commit()
+
+        return {"detail": "Warehouse deleted successfully"}
+
+
+@router.get(
+    "/{id}/locations", response_model=list[LocationSchema], tags=["locations"]
+)
+def list_warehouse_locations(id: str):
+    warehouse_id = parse_id(id, "warehouse")
+
+    with get_session_factory()() as session:
+        get_or_404(session, WarehouseModel, warehouse_id, "warehouse")
+
+        return (
+            session.query(LocationModel)
+            .filter(LocationModel.warehouse_id == warehouse_id)
+            .order_by(LocationModel.id)
+            .all()
+        )

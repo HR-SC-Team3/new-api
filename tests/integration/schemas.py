@@ -24,14 +24,14 @@ class Warehouse(BaseModel):
     id: int
     code: str
     name: str
-    address: str
-    city: str
-    zip_code: str
-    province: str
-    country: str
-    contact_name: str
-    contact_phone: str
-    contact_email: str
+    address: str | None = None
+    city: str | None = None
+    zip_code: str | None = None
+    province: str | None = None
+    country: str | None = None
+    contact_name: str | None = None
+    contact_phone: str | None = None
+    contact_email: str | None = None
     created_at: datetime
     updated_at: datetime
 

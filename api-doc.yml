@@ -51,19 +51,39 @@ paths:
             tags:
                 - warehouses
             summary: Create a warehouse
+            description: >-
+                The server generates the warehouse ID. Any ID supplied in the
+                request body is ignored. Returns 409 if the warehouse code
+                is already in use.
             requestBody:
                 required: true
                 content:
                     application/json:
                         schema:
-                            $ref: "#/components/schemas/WarehouseInput"
+                            $ref: "#/components/schemas/WarehouseCreate"
             responses:
                 "201":
                     description: Created
+                    headers:
+                        Location:
+                            schema:
+                                type: string
+                            description: Path of the new warehouse, /api/v1/warehouses/{id}.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Warehouse"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
+
     /warehouses/{id}:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -78,14 +98,23 @@ paths:
                         application/json:
                             schema:
                                 $ref: "#/components/schemas/Warehouse"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "404":
+                    $ref: "#/components/responses/NotFound"
         put:
             tags:
                 - warehouses
             summary: Replace a warehouse
+            description: >-
+                Replaces the warehouse fields. If an ID is supplied in the body,
+                it must match the ID in the path. Omitted optional fields are
+                cleared. Returns 409 if the code is already used by another
+                warehouse.
             requestBody:
                 required: true
                 content:
@@ -95,21 +124,44 @@ paths:
             responses:
                 "200":
                     description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Warehouse"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
         delete:
             tags:
                 - warehouses
             summary: Delete a warehouse
+            description: >-
+                Returns 409 if any locations still reference this warehouse.
             responses:
                 "200":
                     description: OK
+                "400":
+                    $ref: "#/components/responses/BadRequest"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
+
     /warehouses/{id}/locations:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -127,10 +179,14 @@ paths:
                                 type: array
                                 items:
                                     $ref: "#/components/schemas/Location"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "404":
+                    $ref: "#/components/responses/NotFound"
     /locations:
         get:
             tags:
@@ -1723,61 +1779,123 @@ components:
             properties:
                 id:
                     type: integer
+                    minimum: 1
+                    maximum: 2147483647
                 code:
                     type: string
                 name:
                     type: string
                 address:
                     type: string
+                    nullable: true
                 city:
                     type: string
+                    nullable: true
                 zip_code:
                     type: string
+                    nullable: true
                 province:
                     type: string
+                    nullable: true
                 country:
                     type: string
+                    nullable: true
                 contact_name:
                     type: string
+                    nullable: true
                 contact_phone:
                     type: string
+                    nullable: true
                 contact_email:
                     type: string
-                    format: email
+                    nullable: true
                 created_at:
                     type: string
                     format: date-time
+                    nullable: true
                 updated_at:
                     type: string
                     format: date-time
+                    nullable: true
+            required:
+                - id
+                - code
+                - name
+
+        WarehouseCreate:
+            type: object
+            description: The server generates the ID; any supplied ID is ignored.
+            properties:
+                code:
+                    type: string
+                name:
+                    type: string
+                address:
+                    type: string
+                    nullable: true
+                city:
+                    type: string
+                    nullable: true
+                zip_code:
+                    type: string
+                    nullable: true
+                province:
+                    type: string
+                    nullable: true
+                country:
+                    type: string
+                    nullable: true
+                contact_name:
+                    type: string
+                    nullable: true
+                contact_phone:
+                    type: string
+                    nullable: true
+                contact_email:
+                    type: string
+                    nullable: true
+            required:
+                - code
+                - name
+
         WarehouseInput:
             type: object
             properties:
                 id:
                     type: integer
+                    minimum: 1
+                    maximum: 2147483647
+                    nullable: true
+                    description: Optional. If supplied, it must match the path ID.
                 code:
                     type: string
                 name:
                     type: string
                 address:
                     type: string
+                    nullable: true
                 city:
                     type: string
+                    nullable: true
                 zip_code:
                     type: string
+                    nullable: true
                 province:
                     type: string
+                    nullable: true
                 country:
                     type: string
+                    nullable: true
                 contact_name:
                     type: string
+                    nullable: true
                 contact_phone:
                     type: string
+                    nullable: true
                 contact_email:
                     type: string
-                    format: email
+                    nullable: true
             required:
-                - id
                 - code
                 - name
         Location:
