@@ -8,7 +8,6 @@ client = TestClient(app)
 Resources = (
     "warehouses",
     "item_types",
-    "clients",
     "shipments",
     "transfers",
 )
@@ -62,7 +61,6 @@ def test_inventory_by_id_returns_404(user_headers, method):
 NESTED_STUBS = (
     ("GET", "/api/v1/warehouses/1/locations", None),
     ("GET", "/api/v1/item_types/1/items", None),
-    ("GET", "/api/v1/clients/1/orders", None),
     ("GET", "/api/v1/shipments/1/orders", None),
     ("PUT", "/api/v1/shipments/1/orders", []),
     ("GET", "/api/v1/shipments/1/items", None),

@@ -226,7 +226,6 @@ def user_headers():
 # v1 contract tests for resources that v2 has not reimplemented yet.
 # Remove a file from this set in the same PR that implements its resource.
 V1_PENDING_FILES = {
-    "test_clients.py",
     "test_inventory.py",
     "test_item_types.py",
     "test_orders.py",
