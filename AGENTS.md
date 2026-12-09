@@ -80,11 +80,11 @@ When v2 and v1 behave differently, the difference must be on purpose and written
 - Never change the schema by hand or with ad hoc scripts. Add a migration.
 - Never edit a migration that was already merged. Add a new one that fixes forward.
 - Migrations must be reversible, or the PR must say why they cannot be.
-- Create a migration with `alembic revision -m "<message>"`. Keep the random revision ID.
+- Create a migration with `uv run alembic revision -m "<message>"`. Keep the random revision ID.
   Do not pick a number by hand: two PRs can pick the same one. The old IDs `0001`-`0007`
   stay as they are.
 - The history must have one head. If another migration merged first, set your
-  `down_revision` to the new latest revision. Run `python scripts/check_migrations.py`
+  `down_revision` to the new latest revision. Run `uv run python scripts/check_migrations.py`
   before you push. CI runs the same check.
 - Do not edit the v1 JSON files (`data/*.json`) or copy them in as the source of truth. If you
   need seed data, put it in a seed script or fixture owned by v2.

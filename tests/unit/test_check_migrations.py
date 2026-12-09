@@ -33,3 +33,9 @@ def test_random_revision_is_accepted():
 
 def test_current_history_passes():
     assert check_migrations.main() == 0
+
+
+def test_generated_revision_made_only_of_digits_is_accepted():
+    errors = check_migrations.numbered_revision_errors(["123456789012"])
+
+    assert errors == []

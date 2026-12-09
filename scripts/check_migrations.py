@@ -27,12 +27,15 @@ LAST_NUMBERED_REVISION = 7
 def numbered_revision_errors(revisions):
     errors = []
     for revision in revisions:
+        if re.fullmatch(r"[0-9a-f]{12}", revision):
+            continue  # made by `alembic revision`, even if all digits
         if re.fullmatch(r"\d+", revision) and (
             int(revision) > LAST_NUMBERED_REVISION
         ):
             errors.append(
                 f"Revision '{revision}' is a hand-picked number. "
-                'Create migrations with: alembic revision -m "<message>"'
+                "Create migrations with: "
+                'uv run alembic revision -m "<message>"'
             )
     return errors
 
