@@ -4,7 +4,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
 
-from auth import API_KEY_HEADER, auth_middleware
+from auth import API_KEY_HEADER, PUBLIC_PATHS, auth_middleware
 from content_type import content_type_middleware
 from routers.api import api_router
 
@@ -28,6 +28,10 @@ def custom_openapi() -> dict:
         "name": API_KEY_HEADER,
     }
     schema["security"] = [{"ApiKeyAuth": []}]
+    # Public paths need no key, so an empty list overrides the global rule.
+    for path in PUBLIC_PATHS & schema["paths"].keys():
+        for operation in schema["paths"][path].values():
+            operation["security"] = []
     app.openapi_schema = schema
     return schema
 

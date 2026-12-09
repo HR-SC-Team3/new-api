@@ -21,3 +21,9 @@ def test_openapi_schema_is_cached():
     first = app.openapi()
 
     assert app.openapi() is first
+
+
+def test_openapi_public_root_has_no_security():
+    schema = app.openapi()
+
+    assert schema["paths"]["/"]["get"]["security"] == []
