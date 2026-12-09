@@ -881,9 +881,9 @@ paths:
                 - inventories
             summary: Create an inventory row
             description: >-
-                Creates an inventory row if one does not exist for the item and location,
-                or updates the existing row. The item_id and location_id must reference
-                existing resources. Returns 201 in either case.
+                Creates a new inventory row. The item_id and location_id must reference
+                existing resources. If a row already exists for that item and location,
+                returns 409 Conflict.
             requestBody:
                 required: true
                 content:
@@ -892,7 +892,7 @@ paths:
                             $ref: "#/components/schemas/InventoryInput"
             responses:
                 "201":
-                    description: Inventory created or updated successfully
+                    description: Inventory created successfully
                     headers:
                         Location:
                             description: Path of the new inventory row, /api/v1/inventories/{item_id}/{location_id}.
@@ -909,7 +909,7 @@ paths:
                 "403":
                     $ref: "#/components/responses/Forbidden"
                 "409":
-                    description: A database constraint was violated
+                    description: An inventory row already exists for this item_id and location_id
                 "415":
                     description: Unsupported media type
     /inventories/{item_id}/{location_id}:
