@@ -10,7 +10,7 @@ from schemas import ItemLine
 
 
 def _url(base_url, path=""):
-    return f"{base_url}/api/v1/item_lines{path}"
+    return f"{base_url}/api/v2/item_lines{path}"
 
 
 def _get_headers(user_headers, method="get", allowed=True):
@@ -57,7 +57,7 @@ def created_item_line(base_url, user_headers, cleanup_item_lines):
 def item_line_item(base_url, user_headers, created_item_line):
     """An item that references `created_item_line`. It is deleted first."""
     response = requests.post(
-        f"{base_url}/api/v1/items",
+        f"{base_url}/api/v2/items",
         headers=user_headers(resource="items", method="post", allowed=True),
         json={
             "code": f"ITM-{uuid.uuid4().hex}",
@@ -72,7 +72,7 @@ def item_line_item(base_url, user_headers, created_item_line):
     yield item
 
     requests.delete(
-        f"{base_url}/api/v1/items/{item['id']}",
+        f"{base_url}/api/v2/items/{item['id']}",
         headers=user_headers(resource="items", method="delete", allowed=True),
     )
 

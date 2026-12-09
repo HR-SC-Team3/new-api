@@ -11,7 +11,7 @@ from schema_validations import (
     LocationInput,
 )
 
-router = APIRouter(prefix="/api/v1/locations", tags=["locations"])
+router = APIRouter(prefix="/api/v2/locations", tags=["locations"])
 
 
 def check_foreign_keys(session, data):
@@ -52,7 +52,7 @@ def create_location(data: LocationInput, response: Response):
             session.add(location)
             session.commit()
             session.refresh(location)
-        response.headers["Location"] = f"/api/v1/locations/{location.id}"
+        response.headers["Location"] = f"/api/v2/locations/{location.id}"
         return location
 
 

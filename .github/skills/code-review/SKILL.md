@@ -89,4 +89,4 @@ earlier test never runs, and its claimed coverage is false.
   (for example a model in `tests/integration/schemas.py`) and another open PR adds the same
   class, note it as a merge-coordination risk for whichever PR merges second.
 - **Known v1 coupling in copied tests.** Do not approve new code that adds more coupling to
-  `api/main.py`, `api/models/*.py`, `data/user.json` or `/api/v1/_test/reset-cache`.
+  `api/main.py`, `api/models/*.py`, `data/user.json` or `/api/v2/_test/reset-cache`.

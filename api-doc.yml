@@ -2,2906 +2,2907 @@
 
 openapi: 3.0.3
 info:
-    title: Inventory Management API
-    description: >-
-        REST API over a Python stdlib HTTP server backed by flat JSON files (see
-        /data). Every route requires an API_KEY header; access is further gated per
-        resource and HTTP verb by that key's endpoint_access permissions (see
-        auth_provider.has_access). Reconstructed from api/main.py, api/models,
-        api/providers and the /data/*.json sample files, and cross-checked against
-        every documented route on a live run of the server.
-    version: 1.0.0
+  title: Inventory Management API
+  description: >-
+    REST API over a Python stdlib HTTP server backed by flat JSON files (see
+    /data). Every route requires an API_KEY header; access is further gated per
+    resource and HTTP verb by that key's endpoint_access permissions (see
+    auth_provider.has_access). Reconstructed from api/main.py, api/models,
+    api/providers and the /data/*.json sample files, and cross-checked against
+    every documented route on a live run of the server.
+  version: 1.0.0
 servers:
-    - url: http://localhost:3000/api/v1
+  - url: http://localhost:3000/api/v2
 security:
-    - ApiKeyAuth: []
+  - ApiKeyAuth: []
 tags:
-    - name: warehouses
-    - name: locations
-    - name: items
-    - name: item_lines
-    - name: item_groups
-    - name: item_types
-    - name: inventories
-    - name: suppliers
-    - name: orders
-    - name: clients
-    - name: shipments
-    - name: transfers
+  - name: warehouses
+  - name: locations
+  - name: items
+  - name: item_lines
+  - name: item_groups
+  - name: item_types
+  - name: inventories
+  - name: suppliers
+  - name: orders
+  - name: clients
+  - name: shipments
+  - name: transfers
 paths:
-    /warehouses:
-        get:
-            tags:
-                - warehouses
-            summary: List warehouses
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/Warehouse"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        post:
-            tags:
-                - warehouses
-            summary: Create a warehouse
-            description: >-
-                The server generates the warehouse ID. Any ID supplied in the
-                request body is ignored. Returns 409 if the warehouse code
-                is already in use.
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/WarehouseCreate"
-            responses:
-                "201":
-                    description: Created
-                    headers:
-                        Location:
-                            schema:
-                                type: string
-                            description: Path of the new warehouse, /api/v1/warehouses/{id}.
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Warehouse"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "409":
-                    $ref: "#/components/responses/Conflict"
-                "415":
-                    $ref: "#/components/responses/UnsupportedMediaType"
-                "422":
-                    $ref: "#/components/responses/ValidationError"
-
-    /warehouses/{id}:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - warehouses
-            summary: Get a warehouse
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Warehouse"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-        put:
-            tags:
-                - warehouses
-            summary: Replace a warehouse
-            description: >-
-                Replaces the warehouse fields. If an ID is supplied in the body,
-                it must match the ID in the path. Omitted optional fields are
-                cleared. Returns 409 if the code is already used by another
-                warehouse.
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/WarehouseInput"
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Warehouse"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-                "409":
-                    $ref: "#/components/responses/Conflict"
-                "415":
-                    $ref: "#/components/responses/UnsupportedMediaType"
-                "422":
-                    $ref: "#/components/responses/ValidationError"
-        delete:
-            tags:
-                - warehouses
-            summary: Delete a warehouse
-            description: >-
-                Returns 409 if any locations still reference this warehouse.
-            responses:
-                "200":
-                    description: OK
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-                "409":
-                    $ref: "#/components/responses/Conflict"
-
-    /warehouses/{id}/locations:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - warehouses
-                - locations
-            summary: List locations inside a warehouse
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/Location"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-    /locations:
-        get:
-            tags:
-                - locations
-            summary: List locations
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/Location"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        post:
-            tags:
-                - locations
-            summary: Create a location
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/LocationInput"
-            responses:
-                "201":
-                    description: Created
-                    headers:
-                        Location:
-                            schema:
-                                type: string
-                            description: Path of the new location, /api/v1/locations/{id}.
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Location"
-                "400":
-                    description: Invalid warehouse ID
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "409":
-                    description: Location already exists or violates a database constraint
-                "415":
-                    $ref: "#/components/responses/UnsupportedMediaType"
-                "422":
-                    $ref: "#/components/responses/ValidationError"
-    /locations/{id}:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - locations
-            summary: Get a location
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Location"
-                "400":
-                    description: Invalid location ID
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "404":
-                    description: Location not found
-        put:
-            tags:
-                - locations
-            summary: Replace a location
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/LocationInput"
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Location"
-                "400":
-                    description:  Invalid location ID, mismatched body ID, or invalid warehouse ID
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "404":
-                    description: Location not found
-                "409":
-                    description: Location violates a database constraint
-                "415":
-                    $ref: "#/components/responses/UnsupportedMediaType"
-                "422":
-                    $ref: "#/components/responses/ValidationError"
-        delete:
-            tags:
-                - locations
-            summary: Delete a location
-            responses:
-                "200":
-                    description: OK
-                "400":
-                    description: Invalid location ID
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "404":
-                    description: Location not found
-                "409":
-                    description: Location violates a database constraint
-    /items:
-        get:
-            tags:
-                - items
-            summary: List items
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/Item"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        post:
-            tags:
-                - items
-            summary: Create an item
-            description: >-
-                The server always generates the id. An id in the body is ignored.
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/ItemCreate"
-            responses:
-                "201":
-                    description: Created
-                    headers:
-                        Location:
-                            schema:
-                                type: string
-                            description: Path of the new item, /api/v1/items/{id}.
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Item"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "409":
-                    $ref: "#/components/responses/Conflict"
-                "415":
-                    $ref: "#/components/responses/UnsupportedMediaType"
-                "422":
-                    $ref: "#/components/responses/ValidationError"
-    /items/{id}:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - items
-            summary: Get an item
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Item"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-        put:
-            tags:
-                - items
-            summary: Replace an item
-            description: The id in the body must match the id in the path.
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/ItemInput"
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Item"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-                "409":
-                    $ref: "#/components/responses/Conflict"
-                "415":
-                    $ref: "#/components/responses/UnsupportedMediaType"
-                "422":
-                    $ref: "#/components/responses/ValidationError"
-        delete:
-            tags:
-                - items
-            summary: Delete an item
-            responses:
-                "200":
-                    description: OK
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-                "409":
-                    $ref: "#/components/responses/Conflict"
-    /items/{id}/inventory:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - items
-                - inventories
-            summary: List inventory rows for an item, across all locations
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/Inventory"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-    /items/{id}/inventory/totals:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - items
-                - inventories
-            summary: Summed inventory quantities for an item, across all locations
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/InventoryTotals"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-    /item_lines:
-        get:
-            tags:
-                - item_lines
-            summary: List item lines
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/TaxonomyEntry"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        post:
-            tags:
-                - item_lines
-            summary: Create an item line
-            description: >-
-                The server always generates the id. An id in the body is ignored.
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/ItemLineCreate"
-            responses:
-                "201":
-                    description: Created
-                    headers:
-                        Location:
-                            schema:
-                                type: string
-                            description: Path of the new item line, /api/v1/item_lines/{id}.
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/TaxonomyEntry"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "415":
-                    $ref: "#/components/responses/UnsupportedMediaType"
-                "422":
-                    $ref: "#/components/responses/ValidationError"
-    /item_lines/{id}:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - item_lines
-            summary: Get an item line
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/TaxonomyEntry"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-        put:
-            tags:
-                - item_lines
-            summary: Replace an item line
-            description: >-
-                An id in the body must match the id in the path. An omitted description is cleared.
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/ItemLineInput"
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/TaxonomyEntry"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-                "409":
-                    $ref: "#/components/responses/Conflict"
-                "415":
-                    $ref: "#/components/responses/UnsupportedMediaType"
-                "422":
-                    $ref: "#/components/responses/ValidationError"
-        delete:
-            tags:
-                - item_lines
-            summary: Delete an item line
-            description: >-
-                Returns 409 while any item still references the lines (v1 ticket 118).
-            responses:
-                "200":
-                    description: OK
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-                "409":
-                    $ref: "#/components/responses/Conflict"
-    /item_lines/{id}/items:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - item_lines
-                - items
-            summary: List the items in this item line
-            description: >-
-                Returns full item objects, ordered by id (v1 ticket 115).
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/Item"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-    /item_groups:
-        get:
-            tags:
-                - item_groups
-            summary: List item groups
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/TaxonomyEntry"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        post:
-            tags:
-                - item_groups
-            summary: Create an item group
-            description: >-
-                The server always generates the id. An id in the body is ignored.
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/ItemGroupCreate"
-            responses:
-                "201":
-                    description: Created
-                    headers:
-                        Location:
-                            schema:
-                                type: string
-                            description: Path of the new item group, /api/v1/item_groups/{id}.
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/TaxonomyEntry"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "415":
-                    $ref: "#/components/responses/UnsupportedMediaType"
-                "422":
-                    $ref: "#/components/responses/ValidationError"
-    /item_groups/{id}:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - item_groups
-            summary: Get an item group
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/TaxonomyEntry"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-        put:
-            tags:
-                - item_groups
-            summary: Replace an item group
-            description: >-
-                An id in the body must match the id in the path. An omitted description is cleared.
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/ItemGroupInput"
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/TaxonomyEntry"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-                "409":
-                    $ref: "#/components/responses/Conflict"
-                "415":
-                    $ref: "#/components/responses/UnsupportedMediaType"
-                "422":
-                    $ref: "#/components/responses/ValidationError"
-        delete:
-            tags:
-                - item_groups
-            summary: Delete an item group
-            description: >-
-                Returns 409 while any item still references the group (v1 ticket 118).
-            responses:
-                "200":
-                    description: OK
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-                "409":
-                    $ref: "#/components/responses/Conflict"
-    /item_groups/{id}/items:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - item_groups
-                - items
-            summary: List the items in this item group
-            description: >-
-                Returns full item objects, ordered by id (v1 ticket 115).
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/Item"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-    /item_types:
-        get:
-            tags:
-                - item_types
-            summary: List item types
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/TaxonomyEntry"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        post:
-            tags:
-                - item_types
-            summary: Create an item type
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/TaxonomyEntryInput"
-            responses:
-                "201":
-                    description: Created
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-    /item_types/{id}:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - item_types
-            summary: Get an item type
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/TaxonomyEntry"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        put:
-            tags:
-                - item_types
-            summary: Replace an item type
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/TaxonomyEntryInput"
-            responses:
-                "200":
-                    description: OK
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        delete:
-            tags:
-                - item_types
-            summary: Delete an item type
-            responses:
-                "200":
-                    description: OK
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-    /item_types/{id}/items:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - item_types
-                - items
-            summary: List item ids of this item type
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    type: integer
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-    /inventories:
-        get:
-            tags:
-                - inventories
-            summary: List all inventory rows
-            description: >-
-                Returns inventory rows with optional pagination,
-                filtering by item_id and location_id, and sorting
-            parameters:
-              - name: skip
-                in: query
-                description: Number of records to skip
-                required: false
-                schema:
-                  type: integer
-                  default: 0
-                  minimum: 0
-
-              - name: limit
-                in: query
-                description: Maximum number of records to return
-                required: false
-                schema:
-                  type: integer
-                  default: 100
-                  minimum: 1
-              - name: item_id
-                in: query
-                required: false
-                description: Filter inventory by item ID
-                schema:
-                  type: integer
-                  minimum: 1
-
-              - name: location_id
-                in: query
-                required: false
-                description: Filter inventory by location ID
-                schema:
-                  type: integer
-                  minimum: 1
-
-              - name: sort_by
-                in: query
-                required: false
-                description: Field used to sort inventory rows
-                schema:
-                  type: string
-                  default: item_id
-                  enum:
-                      - item_id
-                      - location_id
-                      - quantity_on_hand
-                      - quantity_expected
-                      - quantity_ordered
-                      - quantity_allocated
-
-              - name: sort_order
-                in: query
-                required: false
-                description: Sorting direction
-                schema:
-                  type: string
-                  default: asc
-                  enum:
-                      - asc
-                      - desc
-
-            responses:
-                "200":
-                    description: Inventory rows matching the query
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/Inventory"
-                "400":
-                    description: Invalid sorting field
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "422":
-                    description: Invalid query parameters
-                "404":
-                    description: No inventory rows match the query
-        post:
-            tags:
-                - inventories
-            summary: Create an inventory row
-            description: >-
-                Creates a new inventory row. The item_id and location_id must reference
-                existing resources. If a row already exists for that item and location,
-                returns 409 Conflict.
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/InventoryInput"
-            responses:
-                "201":
-                    description: Inventory created successfully
-                    headers:
-                        Location:
-                            description: Path of the new inventory row, /api/v1/inventories/{item_id}/{location_id}.
-                            schema:
-                                type: string
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Inventory"
-                "400":
-                    description: Invalid item_id or location_id
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "409":
-                    description: An inventory row already exists for this item_id and location_id
-                "415":
-                    description: Unsupported media type
-    /inventories/{item_id}/{location_id}:
-        parameters:
-            - name: item_id
-              in: path
-              required: true
+  /warehouses:
+    get:
+      tags:
+        - warehouses
+      summary: List warehouses
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
               schema:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-            - name: location_id
-              in: path
-              required: true
-              schema:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-        get:
-            tags:
-                - inventories
-            summary: Get an inventory row
-            description: >-
-                Retrieves an inventory row by its composite item_id and location_id key.
-                Returns 404 if the inventory row does not exist.
-            responses:
-                "200":
-                  description: OK
-                  content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/Inventory"
-                "400":
-                    description: Invalid item_id or location_id
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "404":
-                    description: Not Found
-        put:
-            tags:
-                - inventories
-            summary: Updates the row identified by item_id and location_id. The key in the
-                    body must match the URL, and both references must exist.
-            description: Updates an existing inventory row. The item_id and location_id must reference existing resources. Returns 404 if the inventory row does not exist.
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/InventoryInput"
-            responses:
-                "200":
-                    description: Inventory updated successfully
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Inventory"
-                "400":
-                    description: Invalid inventory id or foreign key
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "404":
-                    description: Not Found
-                "409":
-                    description: Inventory already exists or a database constraint was violated
-                "415":
-                    description: Unsupported media type
-        delete:
-            tags:
-                - inventories
-            summary: Delete an inventory row
-            description: Deletes an existing inventory row by it item_id and location_id. Returns 404 if the inventory row does not exist.
-            responses:
-                "200":
-                    description: Inventory deleted successfully
-                    content:
-                        application/json:
-                            schema:
-                                type: object
-                                properties:
-                                    detail:
-                                        type: string
-                                        example: Inventory has been deleted successfully
-                "400":
-                    description: Invalid item_id or location_id
-                "404":
-                    description: Not Found
-                "409":
-                    description: Conflict - Inventory row cannot be deleted due to existing dependencies
-    /suppliers:
-        get:
-            tags:
-                - suppliers
-            summary: List suppliers
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/Supplier"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        post:
-            tags:
-                - suppliers
-            summary: Create a supplier
-            description: >-
-                The server always generates the id. An id in the body is ignored.
-                Returns 409 when the code is already in use (v1 ticket 107).
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/SupplierCreate"
-            responses:
-                "201":
-                    description: Created
-                    headers:
-                        Location:
-                            schema:
-                                type: string
-                            description: Path of the new supplier, /api/v1/suppliers/{id}.
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Supplier"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "409":
-                    $ref: "#/components/responses/Conflict"
-                "415":
-                    $ref: "#/components/responses/UnsupportedMediaType"
-                "422":
-                    $ref: "#/components/responses/ValidationError"
-    /suppliers/{id}:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - suppliers
-            summary: Get a supplier
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Supplier"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-        put:
-            tags:
-                - suppliers
-            summary: Replace a supplier
-            description: >-
-                An id in the body must match the id in the path. An omitted optional
-                field is cleared. Returns 409 when the code is used by another supplier
-                (v1 ticket 107).
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/SupplierInput"
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Supplier"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-                "409":
-                    $ref: "#/components/responses/Conflict"
-                "415":
-                    $ref: "#/components/responses/UnsupportedMediaType"
-                "422":
-                    $ref: "#/components/responses/ValidationError"
-        delete:
-            tags:
-                - suppliers
-            summary: Delete a supplier
-            description: >-
-                Returns 409 while any item still references the supplier.
-            responses:
-                "200":
-                    description: OK
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-                "409":
-                    $ref: "#/components/responses/Conflict"
-    /suppliers/{id}/items:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - suppliers
-                - items
-            summary: List items sourced from this supplier
-            description: >-
-                Returns full item objects, ordered by id. An unknown supplier gives 404
-                (v1 ticket 105).
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/Item"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-    /orders:
-        get:
-            tags:
-                - orders
-            summary: List orders, each with its line items embedded
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/Order"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        post:
-            tags:
-                - orders
-            summary: Create an order with a server-generated id and line items
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/OrderCreate"
-            responses:
-                "201":
-                    description: Created
-                    headers:
-                        Location:
-                            description: URL of the newly created order.
-                            schema:
-                                type: string
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Order"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "409":
-                    description: Database constraint conflict; request id values are ignored.
-                "415":
-                    $ref: "#/components/responses/UnsupportedMediaType"
-                "422":
-                    $ref: "#/components/responses/ValidationError"
-    /orders/{id}:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - orders
-            summary: Get an order, with its line items embedded
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Order"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-        put:
-            tags:
-                - orders
-            summary: Replace order fields
-            description: >-
-                Updates order fields. If the body includes items, it replaces all
-                existing line items.
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/OrderInput"
-            responses:
-                "200":
-                    description: OK
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-                "409":
-                    $ref: "#/components/responses/Conflict"
-                "415":
-                    $ref: "#/components/responses/UnsupportedMediaType"
-                "422":
-                    $ref: "#/components/responses/ValidationError"
-        delete:
-            tags:
-                - orders
-            summary: Delete an order and its line items
-            description: >-
-                Deletes the order and its line items. Existing shipments are retained
-                with their order_id cleared.
-            responses:
-                "200":
-                    description: OK
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-                "409":
-                    $ref: "#/components/responses/Conflict"
-    /orders/{id}/items:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - orders
-            summary: List line items for an order
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/OrderLineItemSummary"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-        put:
-            tags:
-                - orders
-            summary: Replace line items for an order
-            description: >-
-                Replaces all existing line items. Each item_id must identify an
-                existing item, and each item_id may occur only once.
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            type: array
-                            items:
-                                $ref: "#/components/schemas/OrderLineItemInput"
-            responses:
-                "200":
-                    description: OK
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-                "409":
-                    $ref: "#/components/responses/Conflict"
-                "415":
-                    $ref: "#/components/responses/UnsupportedMediaType"
-                "422":
-                    $ref: "#/components/responses/ValidationError"
-    /clients:
-        get:
-            tags:
-                - clients
-            summary: List clients
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/Client"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        post:
-            tags:
-                - clients
-            summary: Create a client
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/ClientCreate"
-            responses:
-                "201":
-                    description: Created
-                    headers:
-                        Location:
-                            schema:
-                                type: string
-                            description: Path of the new client, /api/v1/clients/{id}.
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Client"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "415":
-                    $ref: "#/components/responses/UnsupportedMediaType"
-                "422":
-                    $ref: "#/components/responses/ValidationError"
-    /clients/{id}:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - clients
-            summary: Get a client
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Client"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-        put:
-            tags:
-                - clients
-            summary: Replace a client
-            description: The id in the body must match the id in the path.
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/ClientInput"
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Client"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-                "415":
-                    $ref: "#/components/responses/UnsupportedMediaType"
-                "422":
-                    $ref: "#/components/responses/ValidationError"
-        delete:
-            tags:
-                - clients
-            summary: Delete a client
-            responses:
-                "200":
-                    description: OK
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-                "409":
-                    $ref: "#/components/responses/Conflict"
-    /clients/{id}/orders:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - clients
-                - orders
-            summary: List orders where this client is the orderer, ship-to, or bill-to party
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/Order"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-                "400":
-                    $ref: "#/components/responses/BadRequest"
-                "404":
-                    $ref: "#/components/responses/NotFound"
-    /shipments:
-        get:
-            tags:
-                - shipments
-            summary: List shipments, each with its line items embedded
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/Shipment"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        post:
-            tags:
-                - shipments
-            summary: Create a shipment and its line items
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/ShipmentInput"
-            responses:
-                "201":
-                    description: Created
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-    /shipments/{id}:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - shipments
-            summary: Get a shipment, with its line items embedded
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Shipment"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        put:
-            tags:
-                - shipments
-            summary: Replace shipment fields
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/ShipmentInput"
-            responses:
-                "200":
-                    description: OK
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        delete:
-            tags:
-                - shipments
-            summary: Delete a shipment and its line items
-            responses:
-                "200":
-                    description: OK
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-    /shipments/{id}/orders:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - shipments
-                - orders
-            summary: >-
-                Get the order linked to this shipment, as a single-element (or empty)
-                list
-            description: >-
-                Kept list-shaped for v1 compatibility; the underlying schema is a 1:1
-                shipment.order_id.
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    type: integer
-                                maxItems: 1
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        put:
-            tags:
-                - shipments
-                - orders
-            summary: Set (or clear) the order linked to this shipment
-            description: >-
-                Accepts a list for v1 compatibility; only the first id is kept as
-                shipment.order_id, or the link is cleared if the list is empty.
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            type: array
-                            items:
-                                type: integer
-            responses:
-                "200":
-                    description: OK
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-    /shipments/{id}/items:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - shipments
-            summary: List line items for a shipment
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/ShipmentLineItem"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        put:
-            tags:
-                - shipments
-            summary: Replace line items for a shipment
-            description: >-
-                Diffs old vs. new amounts per item_id and pushes the delta into
-                Inventories.quantity_ordered on the inventory row with the most stock on
-                hand for that item, clamped at 0.
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            type: array
-                            items:
-                                $ref: "#/components/schemas/ShipmentLineItemInput"
-            responses:
-                "200":
-                    description: OK
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-    /transfers:
-        get:
-            tags:
-                - transfers
-            summary: List transfers, each with its line items embedded
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/Transfer"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        post:
-            tags:
-                - transfers
-            summary: Schedule a batch transfer
-            description: >-
-                Server sets transfer_status to "Scheduled" regardless of the request
-                body, and pushes a notification onto the queue.
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/TransferInput"
-            responses:
-                "201":
-                    description: Created
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-    /transfers/{id}:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - transfers
-            summary: Get a transfer, with its line items embedded
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: "#/components/schemas/Transfer"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        put:
-            tags:
-                - transfers
-            summary: Replace transfer fields
-            requestBody:
-                required: true
-                content:
-                    application/json:
-                        schema:
-                            $ref: "#/components/schemas/TransferInput"
-            responses:
-                "200":
-                    description: OK
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-        delete:
-            tags:
-                - transfers
-            summary: Delete a transfer and its line items
-            responses:
-                "200":
-                    description: OK
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-    /transfers/{id}/items:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        get:
-            tags:
-                - transfers
-            summary: List line items for a transfer
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                type: array
-                                items:
-                                    $ref: "#/components/schemas/TransferLineItem"
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-    /transfers/{id}/commit:
-        parameters:
-            - $ref: "#/components/parameters/IdPathParam"
-        put:
-            tags:
-                - transfers
-            summary: Commit a scheduled transfer
-            description: >-
-                Moves quantity_on_hand for every line item from from_location_id to
-                to_location_id (creating the destination inventory row if it does not
-                exist), sets transfer_status to "Processed", and pushes a notification.
-                Takes no request body.
-            responses:
-                "200":
-                    description: OK
-                "401":
-                    $ref: "#/components/responses/Unauthorized"
-                "403":
-                    $ref: "#/components/responses/Forbidden"
-components:
-    securitySchemes:
-        ApiKeyAuth:
-            type: apiKey
-            in: header
-            name: API_KEY
-            description: >-
-                Looked up in Redis first, then in the PostgreSQL `user` table. A missing
-                or unknown key returns 401. The matching user's endpoint_access map
-                then gates each resource+verb; a denied request returns 403. Only
-                `/`, `/docs`, `/redoc` and `/openapi.json` need no key.
-    parameters:
-        IdPathParam:
-            name: id
-            in: path
-            required: true
+                type: array
+                items:
+                  $ref: "#/components/schemas/Warehouse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - warehouses
+      summary: Create a warehouse
+      description: >-
+        The server generates the warehouse ID. Any ID supplied in the
+        request body is ignored. Returns 409 if the warehouse code
+        is already in use.
+      requestBody:
+        required: true
+        content:
+          application/json:
             schema:
+              $ref: "#/components/schemas/WarehouseCreate"
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Path of the new warehouse, /api/v2/warehouses/{id}.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /warehouses/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - warehouses
+      summary: Get a warehouse
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - warehouses
+      summary: Replace a warehouse
+      description: >-
+        Replaces the warehouse fields. If an ID is supplied in the body,
+        it must match the ID in the path. Omitted optional fields are
+        cleared. Returns 409 if the code is already used by another
+        warehouse.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WarehouseInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Warehouse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags:
+        - warehouses
+      summary: Delete a warehouse
+      description: >-
+        Returns 409 if any locations still reference this warehouse.
+      responses:
+        "200":
+          description: OK
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /warehouses/{id}/locations:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - warehouses
+        - locations
+      summary: List locations inside a warehouse
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Location"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /locations:
+    get:
+      tags:
+        - locations
+      summary: List locations
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Location"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - locations
+      summary: Create a location
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationInput"
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Path of the new location, /api/v2/locations/{id}.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Location"
+        "400":
+          description: Invalid warehouse ID
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: Location already exists or violates a database constraint
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /locations/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - locations
+      summary: Get a location
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Location"
+        "400":
+          description: Invalid location ID
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Location not found
+    put:
+      tags:
+        - locations
+      summary: Replace a location
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Location"
+        "400":
+          description: Invalid location ID, mismatched body ID, or invalid warehouse ID
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Location not found
+        "409":
+          description: Location violates a database constraint
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags:
+        - locations
+      summary: Delete a location
+      responses:
+        "200":
+          description: OK
+        "400":
+          description: Invalid location ID
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Location not found
+        "409":
+          description: Location violates a database constraint
+  /items:
+    get:
+      tags:
+        - items
+      summary: List items
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Item"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - items
+      summary: Create an item
+      description: >-
+        The server always generates the id. An id in the body is ignored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemCreate"
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Path of the new item, /api/v2/items/{id}.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /items/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - items
+      summary: Get an item
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - items
+      summary: Replace an item
+      description: The id in the body must match the id in the path.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags:
+        - items
+      summary: Delete an item
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /items/{id}/inventory:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - items
+        - inventories
+      summary: List inventory rows for an item, across all locations
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Inventory"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /items/{id}/inventory/totals:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - items
+        - inventories
+      summary: Summed inventory quantities for an item, across all locations
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InventoryTotals"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /item_lines:
+    get:
+      tags:
+        - item_lines
+      summary: List item lines
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TaxonomyEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - item_lines
+      summary: Create an item line
+      description: >-
+        The server always generates the id. An id in the body is ignored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemLineCreate"
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Path of the new item line, /api/v2/item_lines/{id}.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxonomyEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /item_lines/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - item_lines
+      summary: Get an item line
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxonomyEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - item_lines
+      summary: Replace an item line
+      description: >-
+        An id in the body must match the id in the path. An omitted description is cleared.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemLineInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxonomyEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags:
+        - item_lines
+      summary: Delete an item line
+      description: >-
+        Returns 409 while any item still references the lines (v1 ticket 118).
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /item_lines/{id}/items:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - item_lines
+        - items
+      summary: List the items in this item line
+      description: >-
+        Returns full item objects, ordered by id (v1 ticket 115).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Item"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /item_groups:
+    get:
+      tags:
+        - item_groups
+      summary: List item groups
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TaxonomyEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - item_groups
+      summary: Create an item group
+      description: >-
+        The server always generates the id. An id in the body is ignored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemGroupCreate"
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Path of the new item group, /api/v2/item_groups/{id}.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxonomyEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /item_groups/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - item_groups
+      summary: Get an item group
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxonomyEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - item_groups
+      summary: Replace an item group
+      description: >-
+        An id in the body must match the id in the path. An omitted description is cleared.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemGroupInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxonomyEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags:
+        - item_groups
+      summary: Delete an item group
+      description: >-
+        Returns 409 while any item still references the group (v1 ticket 118).
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /item_groups/{id}/items:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - item_groups
+        - items
+      summary: List the items in this item group
+      description: >-
+        Returns full item objects, ordered by id (v1 ticket 115).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Item"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /item_types:
+    get:
+      tags:
+        - item_types
+      summary: List item types
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TaxonomyEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - item_types
+      summary: Create an item type
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaxonomyEntryInput"
+      responses:
+        "201":
+          description: Created
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /item_types/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - item_types
+      summary: Get an item type
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxonomyEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      tags:
+        - item_types
+      summary: Replace an item type
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaxonomyEntryInput"
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    delete:
+      tags:
+        - item_types
+      summary: Delete an item type
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /item_types/{id}/items:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - item_types
+        - items
+      summary: List item ids of this item type
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: integer
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /inventories:
+    get:
+      tags:
+        - inventories
+      summary: List all inventory rows
+      description: >-
+        Returns inventory rows with optional pagination,
+        filtering by item_id and location_id, and sorting
+      parameters:
+        - name: skip
+          in: query
+          description: Number of records to skip
+          required: false
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+
+        - name: limit
+          in: query
+          description: Maximum number of records to return
+          required: false
+          schema:
+            type: integer
+            default: 100
+            minimum: 1
+        - name: item_id
+          in: query
+          required: false
+          description: Filter inventory by item ID
+          schema:
+            type: integer
+            minimum: 1
+
+        - name: location_id
+          in: query
+          required: false
+          description: Filter inventory by location ID
+          schema:
+            type: integer
+            minimum: 1
+
+        - name: sort_by
+          in: query
+          required: false
+          description: Field used to sort inventory rows
+          schema:
+            type: string
+            default: item_id
+            enum:
+              - item_id
+              - location_id
+              - quantity_on_hand
+              - quantity_expected
+              - quantity_ordered
+              - quantity_allocated
+
+        - name: sort_order
+          in: query
+          required: false
+          description: Sorting direction
+          schema:
+            type: string
+            default: asc
+            enum:
+              - asc
+              - desc
+
+      responses:
+        "200":
+          description: Inventory rows matching the query
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Inventory"
+        "400":
+          description: Invalid sorting field
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          description: Invalid query parameters
+        "404":
+          description: No inventory rows match the query
+    post:
+      tags:
+        - inventories
+      summary: Create an inventory row
+      description: >-
+        Creates a new inventory row. The item_id and location_id must reference
+        existing resources. If a row already exists for that item and location,
+        returns 409 Conflict.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryInput"
+      responses:
+        "201":
+          description: Inventory created successfully
+          headers:
+            Location:
+              description: Path of the new inventory row, /api/v2/inventories/{item_id}/{location_id}.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Inventory"
+        "400":
+          description: Invalid item_id or location_id
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: An inventory row already exists for this item_id and location_id
+        "415":
+          description: Unsupported media type
+  /inventories/{item_id}/{location_id}:
+    parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      - name: location_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+    get:
+      tags:
+        - inventories
+      summary: Get an inventory row
+      description: >-
+        Retrieves an inventory row by its composite item_id and location_id key.
+        Returns 404 if the inventory row does not exist.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Inventory"
+        "400":
+          description: Invalid item_id or location_id
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Not Found
+    put:
+      tags:
+        - inventories
+      summary:
+        Updates the row identified by item_id and location_id. The key in the
+        body must match the URL, and both references must exist.
+      description: Updates an existing inventory row. The item_id and location_id must reference existing resources. Returns 404 if the inventory row does not exist.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InventoryInput"
+      responses:
+        "200":
+          description: Inventory updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Inventory"
+        "400":
+          description: Invalid inventory id or foreign key
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Not Found
+        "409":
+          description: Inventory already exists or a database constraint was violated
+        "415":
+          description: Unsupported media type
+    delete:
+      tags:
+        - inventories
+      summary: Delete an inventory row
+      description: Deletes an existing inventory row by it item_id and location_id. Returns 404 if the inventory row does not exist.
+      responses:
+        "200":
+          description: Inventory deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  detail:
+                    type: string
+                    example: Inventory has been deleted successfully
+        "400":
+          description: Invalid item_id or location_id
+        "404":
+          description: Not Found
+        "409":
+          description: Conflict - Inventory row cannot be deleted due to existing dependencies
+  /suppliers:
+    get:
+      tags:
+        - suppliers
+      summary: List suppliers
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Supplier"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - suppliers
+      summary: Create a supplier
+      description: >-
+        The server always generates the id. An id in the body is ignored.
+        Returns 409 when the code is already in use (v1 ticket 107).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierCreate"
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Path of the new supplier, /api/v2/suppliers/{id}.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Supplier"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /suppliers/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - suppliers
+      summary: Get a supplier
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Supplier"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - suppliers
+      summary: Replace a supplier
+      description: >-
+        An id in the body must match the id in the path. An omitted optional
+        field is cleared. Returns 409 when the code is used by another supplier
+        (v1 ticket 107).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Supplier"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags:
+        - suppliers
+      summary: Delete a supplier
+      description: >-
+        Returns 409 while any item still references the supplier.
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /suppliers/{id}/items:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - suppliers
+        - items
+      summary: List items sourced from this supplier
+      description: >-
+        Returns full item objects, ordered by id. An unknown supplier gives 404
+        (v1 ticket 105).
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Item"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /orders:
+    get:
+      tags:
+        - orders
+      summary: List orders, each with its line items embedded
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - orders
+      summary: Create an order with a server-generated id and line items
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderCreate"
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              description: URL of the newly created order.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          description: Database constraint conflict; request id values are ignored.
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /orders/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - orders
+      summary: Get an order, with its line items embedded
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - orders
+      summary: Replace order fields
+      description: >-
+        Updates order fields. If the body includes items, it replaces all
+        existing line items.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderInput"
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags:
+        - orders
+      summary: Delete an order and its line items
+      description: >-
+        Deletes the order and its line items. Existing shipments are retained
+        with their order_id cleared.
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /orders/{id}/items:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - orders
+      summary: List line items for an order
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrderLineItemSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - orders
+      summary: Replace line items for an order
+      description: >-
+        Replaces all existing line items. Each item_id must identify an
+        existing item, and each item_id may occur only once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/OrderLineItemInput"
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /clients:
+    get:
+      tags:
+        - clients
+      summary: List clients
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Client"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - clients
+      summary: Create a client
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientCreate"
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Path of the new client, /api/v2/clients/{id}.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /clients/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - clients
+      summary: Get a client
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags:
+        - clients
+      summary: Replace a client
+      description: The id in the body must match the id in the path.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags:
+        - clients
+      summary: Delete a client
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /clients/{id}/orders:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - clients
+        - orders
+      summary: List orders where this client is the orderer, ship-to, or bill-to party
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /shipments:
+    get:
+      tags:
+        - shipments
+      summary: List shipments, each with its line items embedded
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Shipment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - shipments
+      summary: Create a shipment and its line items
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShipmentInput"
+      responses:
+        "201":
+          description: Created
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /shipments/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - shipments
+      summary: Get a shipment, with its line items embedded
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shipment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      tags:
+        - shipments
+      summary: Replace shipment fields
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShipmentInput"
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    delete:
+      tags:
+        - shipments
+      summary: Delete a shipment and its line items
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /shipments/{id}/orders:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - shipments
+        - orders
+      summary: >-
+        Get the order linked to this shipment, as a single-element (or empty)
+        list
+      description: >-
+        Kept list-shaped for v1 compatibility; the underlying schema is a 1:1
+        shipment.order_id.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: integer
+                maxItems: 1
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      tags:
+        - shipments
+        - orders
+      summary: Set (or clear) the order linked to this shipment
+      description: >-
+        Accepts a list for v1 compatibility; only the first id is kept as
+        shipment.order_id, or the link is cleared if the list is empty.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
                 type: integer
-            description: Surrogate id of the resource.
-    responses:
-        Unauthorized:
-            description: Missing or unrecognized API_KEY header.
-        Forbidden:
-            description: >-
-                API key is valid but its endpoint_access does not permit this
-                resource/verb.
-        BadRequest:
-            description: >-
-                Malformed or out-of-range id (the path id must be 1 to
-                2147483647), body id that differs from the path id, or a foreign
-                key that does not exist.
-        NotFound:
-            description: The resource does not exist.
-        Conflict:
-            description: >-
-                A database constraint, such as a delete of a row that is still
-                referenced.
-        UnsupportedMediaType:
-            description: Content-Type of a POST or PUT body is not application/json.
-        ValidationError:
-            description: >-
-                Request body failed validation. The body is
-                {"error": "<messages joined by ;>", "detail": [<pydantic errors>]}.
-    schemas:
-        Warehouse:
-            type: object
-            properties:
-                id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                code:
-                    type: string
-                name:
-                    type: string
-                address:
-                    type: string
-                    nullable: true
-                city:
-                    type: string
-                    nullable: true
-                zip_code:
-                    type: string
-                    nullable: true
-                province:
-                    type: string
-                    nullable: true
-                country:
-                    type: string
-                    nullable: true
-                contact_name:
-                    type: string
-                    nullable: true
-                contact_phone:
-                    type: string
-                    nullable: true
-                contact_email:
-                    type: string
-                    nullable: true
-                created_at:
-                    type: string
-                    format: date-time
-                    nullable: true
-                updated_at:
-                    type: string
-                    format: date-time
-                    nullable: true
-            required:
-                - id
-                - code
-                - name
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /shipments/{id}/items:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - shipments
+      summary: List line items for a shipment
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ShipmentLineItem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      tags:
+        - shipments
+      summary: Replace line items for a shipment
+      description: >-
+        Diffs old vs. new amounts per item_id and pushes the delta into
+        Inventories.quantity_ordered on the inventory row with the most stock on
+        hand for that item, clamped at 0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: "#/components/schemas/ShipmentLineItemInput"
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /transfers:
+    get:
+      tags:
+        - transfers
+      summary: List transfers, each with its line items embedded
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Transfer"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - transfers
+      summary: Schedule a batch transfer
+      description: >-
+        Server sets transfer_status to "Scheduled" regardless of the request
+        body, and pushes a notification onto the queue.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferInput"
+      responses:
+        "201":
+          description: Created
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /transfers/{id}:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - transfers
+      summary: Get a transfer, with its line items embedded
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transfer"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      tags:
+        - transfers
+      summary: Replace transfer fields
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferInput"
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    delete:
+      tags:
+        - transfers
+      summary: Delete a transfer and its line items
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /transfers/{id}/items:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    get:
+      tags:
+        - transfers
+      summary: List line items for a transfer
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TransferLineItem"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /transfers/{id}/commit:
+    parameters:
+      - $ref: "#/components/parameters/IdPathParam"
+    put:
+      tags:
+        - transfers
+      summary: Commit a scheduled transfer
+      description: >-
+        Moves quantity_on_hand for every line item from from_location_id to
+        to_location_id (creating the destination inventory row if it does not
+        exist), sets transfer_status to "Processed", and pushes a notification.
+        Takes no request body.
+      responses:
+        "200":
+          description: OK
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: API_KEY
+      description: >-
+        Looked up in Redis first, then in the PostgreSQL `user` table. A missing
+        or unknown key returns 401. The matching user's endpoint_access map
+        then gates each resource+verb; a denied request returns 403. Only
+        `/`, `/docs`, `/redoc` and `/openapi.json` need no key.
+  parameters:
+    IdPathParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Surrogate id of the resource.
+  responses:
+    Unauthorized:
+      description: Missing or unrecognized API_KEY header.
+    Forbidden:
+      description: >-
+        API key is valid but its endpoint_access does not permit this
+        resource/verb.
+    BadRequest:
+      description: >-
+        Malformed or out-of-range id (the path id must be 1 to
+        2147483647), body id that differs from the path id, or a foreign
+        key that does not exist.
+    NotFound:
+      description: The resource does not exist.
+    Conflict:
+      description: >-
+        A database constraint, such as a delete of a row that is still
+        referenced.
+    UnsupportedMediaType:
+      description: Content-Type of a POST or PUT body is not application/json.
+    ValidationError:
+      description: >-
+        Request body failed validation. The body is
+        {"error": "<messages joined by ;>", "detail": [<pydantic errors>]}.
+  schemas:
+    Warehouse:
+      type: object
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        code:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        zip_code:
+          type: string
+          nullable: true
+        province:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+        contact_name:
+          type: string
+          nullable: true
+        contact_phone:
+          type: string
+          nullable: true
+        contact_email:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - id
+        - code
+        - name
 
-        WarehouseCreate:
-            type: object
-            description: The server generates the ID; any supplied ID is ignored.
-            properties:
-                code:
-                    type: string
-                name:
-                    type: string
-                address:
-                    type: string
-                    nullable: true
-                city:
-                    type: string
-                    nullable: true
-                zip_code:
-                    type: string
-                    nullable: true
-                province:
-                    type: string
-                    nullable: true
-                country:
-                    type: string
-                    nullable: true
-                contact_name:
-                    type: string
-                    nullable: true
-                contact_phone:
-                    type: string
-                    nullable: true
-                contact_email:
-                    type: string
-                    nullable: true
-            required:
-                - code
-                - name
+    WarehouseCreate:
+      type: object
+      description: The server generates the ID; any supplied ID is ignored.
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        zip_code:
+          type: string
+          nullable: true
+        province:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+        contact_name:
+          type: string
+          nullable: true
+        contact_phone:
+          type: string
+          nullable: true
+        contact_email:
+          type: string
+          nullable: true
+      required:
+        - code
+        - name
 
-        WarehouseInput:
-            type: object
-            properties:
-                id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                    nullable: true
-                    description: Optional. If supplied, it must match the path ID.
-                code:
-                    type: string
-                name:
-                    type: string
-                address:
-                    type: string
-                    nullable: true
-                city:
-                    type: string
-                    nullable: true
-                zip_code:
-                    type: string
-                    nullable: true
-                province:
-                    type: string
-                    nullable: true
-                country:
-                    type: string
-                    nullable: true
-                contact_name:
-                    type: string
-                    nullable: true
-                contact_phone:
-                    type: string
-                    nullable: true
-                contact_email:
-                    type: string
-                    nullable: true
-            required:
-                - code
-                - name
-        Location:
-            type: object
-            properties:
-                id:
-                    type: integer
-                warehouse_id:
-                    type: integer
-                code:
-                    type: string
-                name:
-                    type: string
-                created_at:
-                    type: string
-                    format: date-time
-                updated_at:
-                    type: string
-                    format: date-time
-        LocationInput:
-            type: object
-            properties:
-                id:
-                    type: integer
-                warehouse_id:
-                    type: integer
-                code:
-                    type: string
-                name:
-                    type: string
-            required:
-                - id
-                - warehouse_id
-                - code
-                - name
-        TaxonomyEntry:
-            description: Shape shared by item_lines, item_groups and item_types.
-            type: object
-            properties:
-                id:
-                    type: integer
-                name:
-                    type: string
-                description:
-                    type: string
-                    nullable: true
-                created_at:
-                    type: string
-                    format: date-time
-                updated_at:
-                    type: string
-                    format: date-time
-        ItemGroupCreate:
-            type: object
-            properties:
-                name:
-                    type: string
-                description:
-                    type: string
-                    nullable: true
-            required:
-                - name
-        ItemGroupInput:
-            type: object
-            properties:
-                id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                name:
-                    type: string
-                description:
-                    type: string
-                    nullable: true
-            required:
-                - name
-        ItemLineCreate:
-            type: object
-            properties:
-                name:
-                    type: string
-                description:
-                    type: string
-                    nullable: true
-            required:
-                - name
-        ItemLineInput:
-            type: object
-            properties:
-                id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                name:
-                    type: string
-                description:
-                    type: string
-                    nullable: true
-            required:
-                - name
-        TaxonomyEntryInput:
-            type: object
-            properties:
-                id:
-                    type: integer
-                name:
-                    type: string
-                description:
-                    type: string
-            required:
-                - id
-                - name
-        Item:
-            type: object
-            properties:
-                id:
-                    type: integer
-                code:
-                    type: string
-                description:
-                    type: string
-                barcode:
-                    type: string
-                model_number:
-                    type: string
-                commodity_code:
-                    type: integer
-                unit_weight:
-                    type: number
-                item_line_id:
-                    type: integer
-                    nullable: true
-                item_group_id:
-                    type: integer
-                    nullable: true
-                item_type_id:
-                    type: integer
-                    nullable: true
-                min_purchase_qty:
-                    type: integer
-                case_size:
-                    type: integer
-                packaging_type:
-                    type: string
-                order_multiple:
-                    type: integer
-                supplier_id:
-                    type: integer
-                    nullable: true
-                supplier_sku:
-                    type: string
-                created_at:
-                    type: string
-                    format: date-time
-                updated_at:
-                    type: string
-                    format: date-time
-        ItemCreate:
-            type: object
-            properties:
-                code:
-                    type: string
-                description:
-                    type: string
-                barcode:
-                    type: string
-                model_number:
-                    type: string
-                commodity_code:
-                    type: integer
-                    minimum: -2147483648
-                    maximum: 2147483647
-                unit_weight:
-                    type: number
-                    minimum: 0
-                    maximum: 99999.999
-                item_line_id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                item_group_id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                item_type_id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                min_purchase_qty:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                case_size:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                packaging_type:
-                    type: string
-                order_multiple:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                supplier_id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                supplier_sku:
-                    type: string
-            required:
-                - code
-        ItemInput:
-            allOf:
-                - $ref: "#/components/schemas/ItemCreate"
-                - type: object
-                  properties:
-                      id:
-                          type: integer
-                          minimum: 1
-                          maximum: 2147483647
-                  required:
-                    - id
-        Inventory:
-            type: object
-            description: Keyed on the composite (item_id, location_id), not a surrogate id.
-            properties:
-                item_id:
-                    type: integer
-                location_id:
-                    type: integer
-                quantity_on_hand:
-                    type: integer
-                quantity_expected:
-                    type: integer
-                quantity_ordered:
-                    type: integer
-                quantity_allocated:
-                    type: integer
-                created_at:
-                    type: string
-                    format: date-time
-                updated_at:
-                    type: string
-                    format: date-time
-            required:
-                - item_id
-                - location_id
-                - quantity_on_hand
-                - quantity_expected
-                - quantity_ordered
-                - quantity_allocated
-        InventoryInput:
-            type: object
-            description: A supplied id is ignored; inventory rows are identified by item_id and location_id.
-            properties:
-                item_id:
-                    type: integer
-                location_id:
-                    type: integer
-                quantity_on_hand:
-                    type: integer
-                quantity_expected:
-                    type: integer
-                quantity_ordered:
-                    type: integer
-                quantity_allocated:
-                    type: integer
-            required:
-                - item_id
-                - location_id
-                - quantity_on_hand
-                - quantity_expected
-                - quantity_ordered
-                - quantity_allocated
-        InventoryTotals:
-            type: object
-            properties:
-                total_expected:
-                    type: integer
-                total_ordered:
-                    type: integer
-                total_allocated:
-                    type: integer
-                total_available:
-                    type: integer
-                    description: Sum of (quantity_on_hand - quantity_allocated) across locations.
-        Supplier:
-            type: object
-            properties:
-                id:
-                    type: integer
-                code:
-                    type: string
-                name:
-                    type: string
-                address:
-                    type: string
-                    nullable: true
-                city:
-                    type: string
-                    nullable: true
-                zip_code:
-                    type: string
-                    nullable: true
-                province:
-                    type: string
-                    nullable: true
-                country:
-                    type: string
-                    nullable: true
-                contact_name:
-                    type: string
-                    nullable: true
-                phone_number:
-                    type: string
-                    nullable: true
-                reference:
-                    type: string
-                    nullable: true
-                created_at:
-                    type: string
-                    format: date-time
-                updated_at:
-                    type: string
-                    format: date-time
-        SupplierCreate:
-            type: object
-            properties:
-                code:
-                    type: string
-                name:
-                    type: string
-                address:
-                    type: string
-                    nullable: true
-                city:
-                    type: string
-                    nullable: true
-                zip_code:
-                    type: string
-                    nullable: true
-                province:
-                    type: string
-                    nullable: true
-                country:
-                    type: string
-                    nullable: true
-                contact_name:
-                    type: string
-                    nullable: true
-                phone_number:
-                    type: string
-                    nullable: true
-                reference:
-                    type: string
-                    nullable: true
-            required:
-                - code
-                - name
-        SupplierInput:
-            type: object
-            properties:
-                id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                    nullable: true
-                    description: Optional. A null id counts as omitted.
-                code:
-                    type: string
-                name:
-                    type: string
-                address:
-                    type: string
-                    nullable: true
-                city:
-                    type: string
-                    nullable: true
-                zip_code:
-                    type: string
-                    nullable: true
-                province:
-                    type: string
-                    nullable: true
-                country:
-                    type: string
-                    nullable: true
-                contact_name:
-                    type: string
-                    nullable: true
-                phone_number:
-                    type: string
-                    nullable: true
-                reference:
-                    type: string
-                    nullable: true
-            required:
-                - code
-                - name
-        Client:
-            type: object
-            properties:
-                id:
-                    type: integer
-                name:
-                    type: string
-                address:
-                    type: string
-                city:
-                    type: string
-                zip_code:
-                    type: string
-                province:
-                    type: string
-                country:
-                    type: string
-                contact_name:
-                    type: string
-                contact_phone:
-                    type: string
-                contact_email:
-                    type: string
-                    format: email
-                created_at:
-                    type: string
-                    format: date-time
-                updated_at:
-                    type: string
-                    format: date-time
-            required:
-                - id
-                - name
-                - address
-                - city
-                - zip_code
-                - province
-                - country
-                - contact_name
-                - contact_phone
-                - contact_email
-        ClientCreate:
-            type: object
-            description: Any id supplied in the body is ignored; the server generates it.
-            properties:
-                name:
-                    type: string
-                address:
-                    type: string
-                city:
-                    type: string
-                zip_code:
-                    type: string
-                province:
-                    type: string
-                country:
-                    type: string
-                contact_name:
-                    type: string
-                contact_phone:
-                    type: string
-                contact_email:
-                    type: string
-                    format: email
-            required:
-                - name
-                - address
-                - city
-                - zip_code
-                - province
-                - country
-                - contact_name
-                - contact_phone
-                - contact_email
-        ClientInput:
-            type: object
-            properties:
-                id:
-                    type: integer
-                name:
-                    type: string
-                address:
-                    type: string
-                city:
-                    type: string
-                zip_code:
-                    type: string
-                province:
-                    type: string
-                country:
-                    type: string
-                contact_name:
-                    type: string
-                contact_phone:
-                    type: string
-                contact_email:
-                    type: string
-                    format: email
-            required:
-                - id
-                - name
-                - address
-                - city
-                - zip_code
-                - province
-                - country
-                - contact_name
-                - contact_phone
-                - contact_email
-        OrderLineItem:
-            type: object
-            properties:
-                item_id:
-                    type: integer
-                amount:
-                    type: integer
-                unit_price:
-                    type: number
-                    nullable: true
-            required:
-                - item_id
-                - amount
-        OrderLineItemSummary:
-            type: object
-            properties:
-                item_id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                amount:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-            required:
-                - item_id
-                - amount
-        OrderLineItemInput:
-            type: object
-            properties:
-                item_id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                amount:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                unit_price:
-                    type: number
-                    minimum: 0
-                    maximum: 99999999.99
-                    nullable: true
-            required:
-                - item_id
-                - amount
-        Order:
-            type: object
-            properties:
-                id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                client_id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                order_date:
-                    type: string
-                    format: date-time
-                request_date:
-                    type: string
-                    format: date-time
-                reference:
-                    type: string
-                customer_po_number:
-                    type: string
-                order_status:
-                    type: string
-                    enum:
-                        - Pending
-                        - Shipped
-                        - Delivered
-                        - Cancelled
-                shipping_notes:
-                    type: string
-                    nullable: true
-                warehouse_id:
-                    type: integer
-                ship_to_client_id:
-                    type: integer
-                bill_to_client_id:
-                    type: integer
-                created_at:
-                    type: string
-                    format: date-time
-                updated_at:
-                    type: string
-                    format: date-time
-                items:
-                    type: array
-                    items:
-                        $ref: "#/components/schemas/OrderLineItem"
-            required:
-                - id
-                - client_id
-                - order_date
-                - request_date
-                - reference
-                - customer_po_number
-                - order_status
-                - shipping_notes
-                - warehouse_id
-                - ship_to_client_id
-                - bill_to_client_id
-                - items
-        OrderCreate:
-            type: object
-            description: The server generates the order id; any supplied id is ignored.
-            properties:
-                client_id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                order_date:
-                    type: string
-                    format: date-time
-                request_date:
-                    type: string
-                    format: date-time
-                reference:
-                    type: string
-                customer_po_number:
-                    type: string
-                order_status:
-                    type: string
-                shipping_notes:
-                    type: string
-                    nullable: true
-                warehouse_id:
-                    type: integer
-                ship_to_client_id:
-                    type: integer
-                bill_to_client_id:
-                    type: integer
-                items:
-                    type: array
-                    nullable: true
-                    items:
-                        $ref: "#/components/schemas/OrderLineItemInput"
-            required:
-                - client_id
-                - order_date
-                - request_date
-                - reference
-                - customer_po_number
-                - order_status
-                - warehouse_id
-                - ship_to_client_id
-                - bill_to_client_id
-        OrderInput:
-            type: object
-            properties:
-                id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                client_id:
-                    type: integer
-                    minimum: 1
-                    maximum: 2147483647
-                order_date:
-                    type: string
-                    format: date-time
-                request_date:
-                    type: string
-                    format: date-time
-                reference:
-                    type: string
-                customer_po_number:
-                    type: string
-                order_status:
-                    type: string
-                shipping_notes:
-                    type: string
-                    nullable: true
-                warehouse_id:
-                    type: integer
-                ship_to_client_id:
-                    type: integer
-                bill_to_client_id:
-                    type: integer
-                items:
-                    type: array
-                    nullable: true
-                    items:
-                        $ref: "#/components/schemas/OrderLineItemInput"
-                    description: Only read on POST /orders and on PUT /orders/{id} when present.
-            required:
-                - id
-                - client_id
-                - order_date
-                - request_date
-                - reference
-                - customer_po_number
-                - order_status
-                - warehouse_id
-                - ship_to_client_id
-                - bill_to_client_id
-        ShipmentLineItem:
-            type: object
-            properties:
-                item_id:
-                    type: integer
-                amount:
-                    type: integer
-        ShipmentLineItemInput:
-            type: object
-            properties:
-                item_id:
-                    type: integer
-                amount:
-                    type: integer
-            required:
-                - item_id
-                - amount
-        Shipment:
-            type: object
-            properties:
-                id:
-                    type: integer
-                reference:
-                    type: string
-                order_id:
-                    type: integer
-                    nullable: true
-                shipment_date:
-                    type: string
-                    format: date-time
-                shipment_type:
-                    type: string
-                    enum:
-                        - Inbound
-                        - Outgoing
-                shipment_status:
-                    type: string
-                    enum:
-                        - Scheduled
-                        - Transit
-                        - Delivered
-                        - Cancelled
-                carrier_name:
-                    type: string
-                shipping_method:
-                    type: string
-                payment_type:
-                    type: string
-                created_at:
-                    type: string
-                    format: date-time
-                updated_at:
-                    type: string
-                    format: date-time
-                items:
-                    type: array
-                    items:
-                        $ref: "#/components/schemas/ShipmentLineItem"
-        ShipmentInput:
-            type: object
-            properties:
-                id:
-                    type: integer
-                reference:
-                    type: string
-                order_id:
-                    type: integer
-                    nullable: true
-                shipment_date:
-                    type: string
-                    format: date-time
-                shipment_type:
-                    type: string
-                shipment_status:
-                    type: string
-                carrier_name:
-                    type: string
-                shipping_method:
-                    type: string
-                payment_type:
-                    type: string
-                items:
-                    type: array
-                    items:
-                        $ref: "#/components/schemas/ShipmentLineItemInput"
-                    description: >-
-                        Only read on POST /shipments and on PUT /shipments/{id} when
-                        present.
-            required:
-                - id
-                - reference
-        TransferLineItem:
-            type: object
-            properties:
-                item_id:
-                    type: integer
-                amount:
-                    type: integer
-        TransferLineItemInput:
-            type: object
-            properties:
-                item_id:
-                    type: integer
-                amount:
-                    type: integer
-            required:
-                - item_id
-                - amount
-        Transfer:
-            type: object
-            properties:
-                id:
-                    type: integer
-                reference:
-                    type: string
-                from_location_id:
-                    type: integer
-                to_location_id:
-                    type: integer
-                transfer_status:
-                    type: string
-                    enum:
-                        - Scheduled
-                        - Processed
-                created_at:
-                    type: string
-                    format: date-time
-                updated_at:
-                    type: string
-                    format: date-time
-                items:
-                    type: array
-                    items:
-                        $ref: "#/components/schemas/TransferLineItem"
-        TransferInput:
-            type: object
-            properties:
-                id:
-                    type: integer
-                reference:
-                    type: string
-                from_location_id:
-                    type: integer
-                to_location_id:
-                    type: integer
-                items:
-                    type: array
-                    items:
-                        $ref: "#/components/schemas/TransferLineItemInput"
-                    description: >-
-                        Only read on POST /transfers; transfer_status is always set
-                        server-side to "Scheduled" on create.
-            required:
-                - id
-                - reference
-                - from_location_id
-                - to_location_id
+    WarehouseInput:
+      type: object
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          nullable: true
+          description: Optional. If supplied, it must match the path ID.
+        code:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        zip_code:
+          type: string
+          nullable: true
+        province:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+        contact_name:
+          type: string
+          nullable: true
+        contact_phone:
+          type: string
+          nullable: true
+        contact_email:
+          type: string
+          nullable: true
+      required:
+        - code
+        - name
+    Location:
+      type: object
+      properties:
+        id:
+          type: integer
+        warehouse_id:
+          type: integer
+        code:
+          type: string
+        name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    LocationInput:
+      type: object
+      properties:
+        id:
+          type: integer
+        warehouse_id:
+          type: integer
+        code:
+          type: string
+        name:
+          type: string
+      required:
+        - id
+        - warehouse_id
+        - code
+        - name
+    TaxonomyEntry:
+      description: Shape shared by item_lines, item_groups and item_types.
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ItemGroupCreate:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+      required:
+        - name
+    ItemGroupInput:
+      type: object
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+      required:
+        - name
+    ItemLineCreate:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+      required:
+        - name
+    ItemLineInput:
+      type: object
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+      required:
+        - name
+    TaxonomyEntryInput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+      required:
+        - id
+        - name
+    Item:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        description:
+          type: string
+        barcode:
+          type: string
+        model_number:
+          type: string
+        commodity_code:
+          type: integer
+        unit_weight:
+          type: number
+        item_line_id:
+          type: integer
+          nullable: true
+        item_group_id:
+          type: integer
+          nullable: true
+        item_type_id:
+          type: integer
+          nullable: true
+        min_purchase_qty:
+          type: integer
+        case_size:
+          type: integer
+        packaging_type:
+          type: string
+        order_multiple:
+          type: integer
+        supplier_id:
+          type: integer
+          nullable: true
+        supplier_sku:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ItemCreate:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+        barcode:
+          type: string
+        model_number:
+          type: string
+        commodity_code:
+          type: integer
+          minimum: -2147483648
+          maximum: 2147483647
+        unit_weight:
+          type: number
+          minimum: 0
+          maximum: 99999.999
+        item_line_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        item_group_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        item_type_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        min_purchase_qty:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        case_size:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        packaging_type:
+          type: string
+        order_multiple:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        supplier_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        supplier_sku:
+          type: string
+      required:
+        - code
+    ItemInput:
+      allOf:
+        - $ref: "#/components/schemas/ItemCreate"
+        - type: object
+          properties:
+            id:
+              type: integer
+              minimum: 1
+              maximum: 2147483647
+          required:
+            - id
+    Inventory:
+      type: object
+      description: Keyed on the composite (item_id, location_id), not a surrogate id.
+      properties:
+        item_id:
+          type: integer
+        location_id:
+          type: integer
+        quantity_on_hand:
+          type: integer
+        quantity_expected:
+          type: integer
+        quantity_ordered:
+          type: integer
+        quantity_allocated:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - item_id
+        - location_id
+        - quantity_on_hand
+        - quantity_expected
+        - quantity_ordered
+        - quantity_allocated
+    InventoryInput:
+      type: object
+      description: A supplied id is ignored; inventory rows are identified by item_id and location_id.
+      properties:
+        item_id:
+          type: integer
+        location_id:
+          type: integer
+        quantity_on_hand:
+          type: integer
+        quantity_expected:
+          type: integer
+        quantity_ordered:
+          type: integer
+        quantity_allocated:
+          type: integer
+      required:
+        - item_id
+        - location_id
+        - quantity_on_hand
+        - quantity_expected
+        - quantity_ordered
+        - quantity_allocated
+    InventoryTotals:
+      type: object
+      properties:
+        total_expected:
+          type: integer
+        total_ordered:
+          type: integer
+        total_allocated:
+          type: integer
+        total_available:
+          type: integer
+          description: Sum of (quantity_on_hand - quantity_allocated) across locations.
+    Supplier:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        zip_code:
+          type: string
+          nullable: true
+        province:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+        contact_name:
+          type: string
+          nullable: true
+        phone_number:
+          type: string
+          nullable: true
+        reference:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    SupplierCreate:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        zip_code:
+          type: string
+          nullable: true
+        province:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+        contact_name:
+          type: string
+          nullable: true
+        phone_number:
+          type: string
+          nullable: true
+        reference:
+          type: string
+          nullable: true
+      required:
+        - code
+        - name
+    SupplierInput:
+      type: object
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          nullable: true
+          description: Optional. A null id counts as omitted.
+        code:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        zip_code:
+          type: string
+          nullable: true
+        province:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+        contact_name:
+          type: string
+          nullable: true
+        phone_number:
+          type: string
+          nullable: true
+        reference:
+          type: string
+          nullable: true
+      required:
+        - code
+        - name
+    Client:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        zip_code:
+          type: string
+        province:
+          type: string
+        country:
+          type: string
+        contact_name:
+          type: string
+        contact_phone:
+          type: string
+        contact_email:
+          type: string
+          format: email
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - address
+        - city
+        - zip_code
+        - province
+        - country
+        - contact_name
+        - contact_phone
+        - contact_email
+    ClientCreate:
+      type: object
+      description: Any id supplied in the body is ignored; the server generates it.
+      properties:
+        name:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        zip_code:
+          type: string
+        province:
+          type: string
+        country:
+          type: string
+        contact_name:
+          type: string
+        contact_phone:
+          type: string
+        contact_email:
+          type: string
+          format: email
+      required:
+        - name
+        - address
+        - city
+        - zip_code
+        - province
+        - country
+        - contact_name
+        - contact_phone
+        - contact_email
+    ClientInput:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        zip_code:
+          type: string
+        province:
+          type: string
+        country:
+          type: string
+        contact_name:
+          type: string
+        contact_phone:
+          type: string
+        contact_email:
+          type: string
+          format: email
+      required:
+        - id
+        - name
+        - address
+        - city
+        - zip_code
+        - province
+        - country
+        - contact_name
+        - contact_phone
+        - contact_email
+    OrderLineItem:
+      type: object
+      properties:
+        item_id:
+          type: integer
+        amount:
+          type: integer
+        unit_price:
+          type: number
+          nullable: true
+      required:
+        - item_id
+        - amount
+    OrderLineItemSummary:
+      type: object
+      properties:
+        item_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        amount:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+      required:
+        - item_id
+        - amount
+    OrderLineItemInput:
+      type: object
+      properties:
+        item_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        amount:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        unit_price:
+          type: number
+          minimum: 0
+          maximum: 99999999.99
+          nullable: true
+      required:
+        - item_id
+        - amount
+    Order:
+      type: object
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        client_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        order_date:
+          type: string
+          format: date-time
+        request_date:
+          type: string
+          format: date-time
+        reference:
+          type: string
+        customer_po_number:
+          type: string
+        order_status:
+          type: string
+          enum:
+            - Pending
+            - Shipped
+            - Delivered
+            - Cancelled
+        shipping_notes:
+          type: string
+          nullable: true
+        warehouse_id:
+          type: integer
+        ship_to_client_id:
+          type: integer
+        bill_to_client_id:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderLineItem"
+      required:
+        - id
+        - client_id
+        - order_date
+        - request_date
+        - reference
+        - customer_po_number
+        - order_status
+        - shipping_notes
+        - warehouse_id
+        - ship_to_client_id
+        - bill_to_client_id
+        - items
+    OrderCreate:
+      type: object
+      description: The server generates the order id; any supplied id is ignored.
+      properties:
+        client_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        order_date:
+          type: string
+          format: date-time
+        request_date:
+          type: string
+          format: date-time
+        reference:
+          type: string
+        customer_po_number:
+          type: string
+        order_status:
+          type: string
+        shipping_notes:
+          type: string
+          nullable: true
+        warehouse_id:
+          type: integer
+        ship_to_client_id:
+          type: integer
+        bill_to_client_id:
+          type: integer
+        items:
+          type: array
+          nullable: true
+          items:
+            $ref: "#/components/schemas/OrderLineItemInput"
+      required:
+        - client_id
+        - order_date
+        - request_date
+        - reference
+        - customer_po_number
+        - order_status
+        - warehouse_id
+        - ship_to_client_id
+        - bill_to_client_id
+    OrderInput:
+      type: object
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        client_id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        order_date:
+          type: string
+          format: date-time
+        request_date:
+          type: string
+          format: date-time
+        reference:
+          type: string
+        customer_po_number:
+          type: string
+        order_status:
+          type: string
+        shipping_notes:
+          type: string
+          nullable: true
+        warehouse_id:
+          type: integer
+        ship_to_client_id:
+          type: integer
+        bill_to_client_id:
+          type: integer
+        items:
+          type: array
+          nullable: true
+          items:
+            $ref: "#/components/schemas/OrderLineItemInput"
+          description: Only read on POST /orders and on PUT /orders/{id} when present.
+      required:
+        - id
+        - client_id
+        - order_date
+        - request_date
+        - reference
+        - customer_po_number
+        - order_status
+        - warehouse_id
+        - ship_to_client_id
+        - bill_to_client_id
+    ShipmentLineItem:
+      type: object
+      properties:
+        item_id:
+          type: integer
+        amount:
+          type: integer
+    ShipmentLineItemInput:
+      type: object
+      properties:
+        item_id:
+          type: integer
+        amount:
+          type: integer
+      required:
+        - item_id
+        - amount
+    Shipment:
+      type: object
+      properties:
+        id:
+          type: integer
+        reference:
+          type: string
+        order_id:
+          type: integer
+          nullable: true
+        shipment_date:
+          type: string
+          format: date-time
+        shipment_type:
+          type: string
+          enum:
+            - Inbound
+            - Outgoing
+        shipment_status:
+          type: string
+          enum:
+            - Scheduled
+            - Transit
+            - Delivered
+            - Cancelled
+        carrier_name:
+          type: string
+        shipping_method:
+          type: string
+        payment_type:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShipmentLineItem"
+    ShipmentInput:
+      type: object
+      properties:
+        id:
+          type: integer
+        reference:
+          type: string
+        order_id:
+          type: integer
+          nullable: true
+        shipment_date:
+          type: string
+          format: date-time
+        shipment_type:
+          type: string
+        shipment_status:
+          type: string
+        carrier_name:
+          type: string
+        shipping_method:
+          type: string
+        payment_type:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShipmentLineItemInput"
+          description: >-
+            Only read on POST /shipments and on PUT /shipments/{id} when
+            present.
+      required:
+        - id
+        - reference
+    TransferLineItem:
+      type: object
+      properties:
+        item_id:
+          type: integer
+        amount:
+          type: integer
+    TransferLineItemInput:
+      type: object
+      properties:
+        item_id:
+          type: integer
+        amount:
+          type: integer
+      required:
+        - item_id
+        - amount
+    Transfer:
+      type: object
+      properties:
+        id:
+          type: integer
+        reference:
+          type: string
+        from_location_id:
+          type: integer
+        to_location_id:
+          type: integer
+        transfer_status:
+          type: string
+          enum:
+            - Scheduled
+            - Processed
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TransferLineItem"
+    TransferInput:
+      type: object
+      properties:
+        id:
+          type: integer
+        reference:
+          type: string
+        from_location_id:
+          type: integer
+        to_location_id:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TransferLineItemInput"
+          description: >-
+            Only read on POST /transfers; transfer_status is always set
+            server-side to "Scheduled" on create.
+      required:
+        - id
+        - reference
+        - from_location_id
+        - to_location_id

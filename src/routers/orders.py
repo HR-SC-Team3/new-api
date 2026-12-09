@@ -24,7 +24,7 @@ from schema_validations import (
     OrderLineItemInput,
 )
 
-router = APIRouter(prefix="/api/v1/orders", tags=["orders"])
+router = APIRouter(prefix="/api/v2/orders", tags=["orders"])
 
 
 def check_foreign_keys(session, data: OrderCreate | OrderInput) -> None:
@@ -112,7 +112,7 @@ def create_order(data: OrderCreate, response: Response):
             session.refresh(order)
             session.refresh(order, attribute_names=["items"])
 
-        response.headers["Location"] = f"/api/v1/orders/{order.id}"
+        response.headers["Location"] = f"/api/v2/orders/{order.id}"
         return order
 
 

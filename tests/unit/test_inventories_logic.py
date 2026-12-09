@@ -169,16 +169,16 @@ def test_post_creates_inventory(client):
         "quantity_allocated": 2,
     }
 
-    response = client.post("/api/v1/inventories", json=data)
+    response = client.post("/api/v2/inventories", json=data)
 
     assert response.json()["item_id"] == 1
     assert response.json()["location_id"] == 1
     assert "id" not in response.json()
-    assert response.headers["Location"] == "/api/v1/inventories/1/1"
+    assert response.headers["Location"] == "/api/v2/inventories/1/1"
 
 
 def test_get_inventory_returns_404_for_unknown_id(client):
-    response = client.get("/api/v1/inventories/999/1")
+    response = client.get("/api/v2/inventories/999/1")
     assert response.status_code == 404
 
 
@@ -191,12 +191,12 @@ def test_put_inventory_returns_404_for_unknown_id(client):
         "quantity_ordered": 3,
         "quantity_allocated": 2,
     }
-    response = client.put("/api/v1/inventories/999/1", json=data)
+    response = client.put("/api/v2/inventories/999/1", json=data)
     assert response.status_code == 404
 
 
 def test_delete_inventory_returns_404_for_unknown_id(client):
-    response = client.delete("/api/v1/inventories/999/1")
+    response = client.delete("/api/v2/inventories/999/1")
 
     assert response.status_code == 404
 
@@ -207,25 +207,25 @@ def test_delete_inventory_twice_returns_404(client):
         location_id = 1
 
     client.session.stored = StoredInventory()
-    first_response = client.delete("/api/v1/inventories/1/1")
+    first_response = client.delete("/api/v2/inventories/1/1")
     assert first_response.status_code == 200
     assert first_response.json() == {
         "detail": "Inventory has been deleted successfully"
     }
-    second_response = client.delete("/api/v1/inventories/1/1")
+    second_response = client.delete("/api/v2/inventories/1/1")
     assert second_response.status_code == 404
 
 
 def test_get_inventory_returns_existing_row(client):
     client.session.stored = inventory_row(1, 1)
-    response = client.get("/api/v1/inventories/1/1")
+    response = client.get("/api/v2/inventories/1/1")
     assert response.status_code == 200
     assert response.json()["item_id"] == 1
     assert response.json()["location_id"] == 1
 
 
 def test_list_inventories_rejects_invalid_sort_field(client):
-    response = client.get("/api/v1/inventories", params={"sort_by": "invalid"})
+    response = client.get("/api/v2/inventories", params={"sort_by": "invalid"})
 
     assert response.status_code == 400
     assert response.json() == {"detail": "Invalid sorting field"}
@@ -239,7 +239,7 @@ def test_list_inventories_filters_by_id(client, filter_name):
         inventory_row(2, 1),
     ]
 
-    response = client.get("/api/v1/inventories", params={filter_name: 1})
+    response = client.get("/api/v2/inventories", params={filter_name: 1})
 
     assert response.status_code == 200
     assert response.json()
@@ -249,7 +249,7 @@ def test_list_inventories_filters_by_id(client, filter_name):
 def test_list_inventories_returns_404_with_empty_list(client):
     client.session.inventories = [inventory_row(1, 1)]
 
-    response = client.get("/api/v1/inventories", params={"item_id": 2})
+    response = client.get("/api/v2/inventories", params={"item_id": 2})
 
     assert response.status_code == 404
     assert response.json() == []
@@ -262,7 +262,7 @@ def test_list_inventories_applies_pagination_and_descending_sort(client):
     ]
 
     response = client.get(
-        "/api/v1/inventories",
+        "/api/v2/inventories",
         params={
             "skip": 1,
             "limit": 1,
@@ -287,7 +287,7 @@ def test_post_existing_inventory_returns_409_without_changing_row(client):
         "quantity_allocated": 4,
     }
 
-    response = client.post("/api/v1/inventories", json=data)
+    response = client.post("/api/v2/inventories", json=data)
 
     assert response.status_code == 409
     assert client.session.stored.quantity_on_hand == 10
@@ -308,7 +308,7 @@ def test_put_inventory_updates_existing_row(client):
         "quantity_allocated": 4,
     }
 
-    response = client.put("/api/v1/inventories/1/1", json=data)
+    response = client.put("/api/v2/inventories/1/1", json=data)
     assert response.status_code == 200
     assert response.json()["quantity_on_hand"] == 20
     assert client.session.stored.quantity_on_hand == 20
@@ -325,7 +325,7 @@ def test_put_inventory_rejects_mismatched_composite_key(client):
         "quantity_allocated": 2,
     }
 
-    response = client.put("/api/v1/inventories/1/1", json=data)
+    response = client.put("/api/v2/inventories/1/1", json=data)
     assert response.status_code == 400
     assert response.json() == {
         "detail": "The inventory key in the body must match the URL"

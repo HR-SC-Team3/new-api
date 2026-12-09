@@ -22,7 +22,7 @@ from schemas import ItemGroup
 
 # region Shared helpers
 def _url(base_url, path=""):
-    return f"{base_url}/api/v1/item_groups{path}"
+    return f"{base_url}/api/v2/item_groups{path}"
 
 
 def _get_headers(user_headers, method="get", allowed=True):
@@ -69,7 +69,7 @@ def created_item_group(base_url, user_headers, cleanup_item_groups):
 def item_group_item(base_url, user_headers, created_item_group):
     """An item that references `created_item_group`. It is deleted first."""
     response = requests.post(
-        f"{base_url}/api/v1/items",
+        f"{base_url}/api/v2/items",
         headers=user_headers(resource="items", method="post", allowed=True),
         json={
             "code": f"ITM-{uuid.uuid4().hex}",
@@ -84,7 +84,7 @@ def item_group_item(base_url, user_headers, created_item_group):
     yield item
 
     requests.delete(
-        f"{base_url}/api/v1/items/{item['id']}",
+        f"{base_url}/api/v2/items/{item['id']}",
         headers=user_headers(resource="items", method="delete", allowed=True),
     )
 
@@ -248,7 +248,7 @@ def test_invalid_api_key_is_rejected_with_401(base_url):
     ),
 )
 def test_error_response_has_consistent_json_schema(base_url):
-    response = requests.get(f"{base_url}/api/v1/item_groups")
+    response = requests.get(f"{base_url}/api/v2/item_groups")
 
     assert response.status_code == 401
     assert response.headers.get("Content-Type", "").startswith(
@@ -259,7 +259,7 @@ def test_error_response_has_consistent_json_schema(base_url):
 
 
 def test_error_response_leaks_no_internal_details(base_url):
-    response = requests.get(f"{base_url}/api/v1/item_groups")
+    response = requests.get(f"{base_url}/api/v2/item_groups")
 
     text_lower = response.text.lower()
     for leak_indicator in (
@@ -873,7 +873,7 @@ def test_get_item_group_items_ids_are_consistent_with_items_endpoint(
 
     for item in items:
         direct = requests.get(
-            f"{base_url}/api/v1/items/{item['id']}", headers=item_headers
+            f"{base_url}/api/v2/items/{item['id']}", headers=item_headers
         )
         assert direct.status_code == 200
         assert direct.json()["item_group_id"] == created_item_group["id"]

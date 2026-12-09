@@ -15,7 +15,7 @@ from schema_validations import (
     Order as OrderSchema,
 )
 
-router = APIRouter(prefix="/api/v1/clients", tags=["clients"])
+router = APIRouter(prefix="/api/v2/clients", tags=["clients"])
 
 
 @router.get("", response_model=list[ClientSchema])
@@ -48,7 +48,7 @@ def create_client(data: ClientCreate, response: Response):
             session.commit()
             session.refresh(client)
 
-        response.headers["Location"] = f"/api/v1/clients/{client.id}"
+        response.headers["Location"] = f"/api/v2/clients/{client.id}"
         return client
 
 

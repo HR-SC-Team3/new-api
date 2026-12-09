@@ -132,12 +132,12 @@ def client(monkeypatch):
 
 def test_post_stores_a_row_without_the_client_id(client):
     response = client.post(
-        "/api/v1/item_groups", json={"id": 999, "name": "Fresh"}
+        "/api/v2/item_groups", json={"id": 999, "name": "Fresh"}
     )
 
     assert response.status_code == 201
     assert response.json()["id"] == 42
-    assert response.headers["Location"] == "/api/v1/item_groups/42"
+    assert response.headers["Location"] == "/api/v2/item_groups/42"
     assert len(client.session.added) == 1
     assert client.session.added[0].name == "Fresh"
 
@@ -145,6 +145,6 @@ def test_post_stores_a_row_without_the_client_id(client):
 def test_put_with_different_body_id_returns_400(client):
     client.session.stored = object()
 
-    response = client.put("/api/v1/item_groups/5", json={"id": 6, "name": "x"})
+    response = client.put("/api/v2/item_groups/5", json={"id": 6, "name": "x"})
 
     assert response.status_code == 400

@@ -49,7 +49,7 @@ def _payload(**overrides):
 
 @pytest.fixture
 def created(client):
-    response = client.post("/api/v1/warehouses", json=_payload())
+    response = client.post("/api/v2/warehouses", json=_payload())
     assert response.status_code == 201, response.text
     warehouse = response.json()
 
@@ -66,39 +66,39 @@ def created(client):
 
 
 def test_list_includes_created_warehouse(client, created):
-    response = client.get("/api/v1/warehouses")
+    response = client.get("/api/v2/warehouses")
 
     assert response.status_code == 200
     assert created["id"] in [row["id"] for row in response.json()]
 
 
 def test_get_returns_warehouse_and_rejects_bad_ids(client, created):
-    ok = client.get(f"/api/v1/warehouses/{created['id']}")
+    ok = client.get(f"/api/v2/warehouses/{created['id']}")
 
     assert ok.status_code == 200
     assert ok.json() == created
 
-    assert client.get("/api/v1/warehouses/999999999").status_code == 404
-    assert client.get("/api/v1/warehouses/abc").status_code == 400
+    assert client.get("/api/v2/warehouses/999999999").status_code == 404
+    assert client.get("/api/v2/warehouses/abc").status_code == 400
 
 
 def test_post_ignores_client_id_and_sets_location(client, created):
     response = client.post(
-        "/api/v1/warehouses",
+        "/api/v2/warehouses",
         json=_payload(id=created["id"]),
     )
     new = response.json()
 
     assert response.status_code == 201
     assert new["id"] != created["id"]
-    assert response.headers["Location"] == f"/api/v1/warehouses/{new['id']}"
+    assert response.headers["Location"] == f"/api/v2/warehouses/{new['id']}"
 
-    client.delete(f"/api/v1/warehouses/{new['id']}")
+    client.delete(f"/api/v2/warehouses/{new['id']}")
 
 
 def test_post_duplicate_code_returns_409(client, created):
     response = client.post(
-        "/api/v1/warehouses",
+        "/api/v2/warehouses",
         json=_payload(code=created["code"]),
     )
 
@@ -107,7 +107,7 @@ def test_post_duplicate_code_returns_409(client, created):
 
 def test_put_replaces_record(client, created):
     response = client.put(
-        f"/api/v1/warehouses/{created['id']}",
+        f"/api/v2/warehouses/{created['id']}",
         json={
             "id": created["id"],
             "code": created["code"],
@@ -123,11 +123,11 @@ def test_put_replaces_record(client, created):
 
 def test_put_rejects_mismatched_id_and_unknown_warehouse(client, created):
     mismatch = client.put(
-        f"/api/v1/warehouses/{created['id']}",
+        f"/api/v2/warehouses/{created['id']}",
         json=_payload(id=created["id"] + 1),
     )
     unknown = client.put(
-        "/api/v1/warehouses/999999999",
+        "/api/v2/warehouses/999999999",
         json=_payload(),
     )
 
@@ -137,23 +137,23 @@ def test_put_rejects_mismatched_id_and_unknown_warehouse(client, created):
 
 def test_put_duplicate_code_returns_409(client, created):
     other = client.post(
-        "/api/v1/warehouses",
+        "/api/v2/warehouses",
         json=_payload(),
     ).json()
 
     response = client.put(
-        f"/api/v1/warehouses/{other['id']}",
+        f"/api/v2/warehouses/{other['id']}",
         json=_payload(code=created["code"]),
     )
 
     assert response.status_code == 409
 
-    client.delete(f"/api/v1/warehouses/{other['id']}")
+    client.delete(f"/api/v2/warehouses/{other['id']}")
 
 
 def test_delete_removes_warehouse_once(client, created):
-    first = client.delete(f"/api/v1/warehouses/{created['id']}")
-    second = client.delete(f"/api/v1/warehouses/{created['id']}")
+    first = client.delete(f"/api/v2/warehouses/{created['id']}")
+    second = client.delete(f"/api/v2/warehouses/{created['id']}")
 
     assert first.status_code == 200
     assert second.status_code == 404
@@ -170,8 +170,8 @@ def test_delete_and_locations_with_a_referencing_location(client, created):
         )
         session.commit()
 
-    locations = client.get(f"/api/v1/warehouses/{created['id']}/locations")
-    blocked = client.delete(f"/api/v1/warehouses/{created['id']}")
+    locations = client.get(f"/api/v2/warehouses/{created['id']}/locations")
+    blocked = client.delete(f"/api/v2/warehouses/{created['id']}")
 
     assert locations.status_code == 200
     assert len(locations.json()) == 1
@@ -180,8 +180,8 @@ def test_delete_and_locations_with_a_referencing_location(client, created):
 
 
 def test_locations_rejects_unknown_and_malformed_warehouse(client):
-    unknown = client.get("/api/v1/warehouses/999999999/locations")
-    malformed = client.get("/api/v1/warehouses/abc/locations")
+    unknown = client.get("/api/v2/warehouses/999999999/locations")
+    malformed = client.get("/api/v2/warehouses/abc/locations")
 
     assert unknown.status_code == 404
     assert malformed.status_code == 400

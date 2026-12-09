@@ -14,7 +14,7 @@ from schema_validations import (
     WarehouseInput,
 )
 
-router = APIRouter(prefix="/api/v1/warehouses", tags=["warehouses"])
+router = APIRouter(prefix="/api/v2/warehouses", tags=["warehouses"])
 
 DUPLICATE_CODE = "A warehouse with this code already exists"
 
@@ -45,7 +45,7 @@ def create_warehouse(data: WarehouseCreate, response: Response):
             session.commit()
             session.refresh(warehouse)
 
-        response.headers["Location"] = f"/api/v1/warehouses/{warehouse.id}"
+        response.headers["Location"] = f"/api/v2/warehouses/{warehouse.id}"
 
         return warehouse
 

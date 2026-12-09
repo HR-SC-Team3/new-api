@@ -10,7 +10,7 @@ from schemas import Item
 
 
 def _url(base_url, path=""):
-    return f"{base_url}/api/v1/items{path}"
+    return f"{base_url}/api/v2/items{path}"
 
 
 def _get_headers(user_headers, method="get", allowed=True):
@@ -515,7 +515,7 @@ def test_post_item_response_points_to_new_resource(
     assert response.status_code == 201
 
     assert response.headers["Location"] == (
-        f"/api/v1/items/{response.json()['id']}"
+        f"/api/v2/items/{response.json()['id']}"
     )
 
 

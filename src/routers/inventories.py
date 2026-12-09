@@ -14,7 +14,7 @@ from schema_validations import (
     InventoryInput,
 )
 
-router = APIRouter(prefix="/api/v1/inventories", tags=["inventories"])
+router = APIRouter(prefix="/api/v2/inventories", tags=["inventories"])
 
 
 def parse_inventory_key(item_id: str, location_id: str) -> tuple[int, int]:
@@ -131,7 +131,7 @@ def create_inventory(data: InventoryInput, response: Response):
             session.commit()
             session.refresh(inventory)
         response.headers["Location"] = (
-            f"/api/v1/inventories/{inventory.item_id}/{inventory.location_id}"
+            f"/api/v2/inventories/{inventory.item_id}/{inventory.location_id}"
         )
         return inventory_response(inventory)
 

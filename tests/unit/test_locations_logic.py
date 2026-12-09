@@ -121,7 +121,7 @@ def test_get_location_returns_location(client):
 
     client.session.stored = StoredLocation()
 
-    response = client.get("/api/v1/locations/1")
+    response = client.get("/api/v2/locations/1")
 
     assert response.status_code == 200
     assert response.json()["id"] == 1
@@ -162,18 +162,18 @@ def test_post_creates_location(client):
         "name": "Main Storage",
     }
 
-    response = client.post("/api/v1/locations", json=data)
+    response = client.post("/api/v2/locations", json=data)
 
     assert response.status_code == 201
     assert response.json()["warehouse_id"] == 1
     assert response.json()["code"] == "LOC001"
     assert response.json()["name"] == "Main Storage"
     assert response.json()["id"] == 42
-    assert response.headers["Location"] == "/api/v1/locations/42"
+    assert response.headers["Location"] == "/api/v2/locations/42"
 
 
 def test_get_location_returns_404_for_unknown_id(client):
-    response = client.get("/api/v1/locations/999")
+    response = client.get("/api/v2/locations/999")
 
     assert response.status_code == 404
 
@@ -184,7 +184,7 @@ def test_list_locations_returns_locations_ordered_by_id(client):
         location_row(1, code="LOC001"),
     ]
 
-    response = client.get("/api/v1/locations")
+    response = client.get("/api/v2/locations")
 
     assert response.status_code == 200
     assert [row["id"] for row in response.json()] == [1, 2]
@@ -198,7 +198,7 @@ def test_put_location_returns_404_for_unknown_id(client):
         "name": "Main Storage",
     }
 
-    response = client.put("/api/v1/locations/999", json=data)
+    response = client.put("/api/v2/locations/999", json=data)
     assert response.status_code == 404
 
 
@@ -218,7 +218,7 @@ def test_put_location_rejects_mismatched_ids(client):
         "name": "Main Storage",
     }
 
-    response = client.put("/api/v1/locations/1", json=data)
+    response = client.put("/api/v2/locations/1", json=data)
 
     assert response.status_code == 400
     assert response.json()["detail"] == (
@@ -236,7 +236,7 @@ def test_put_location_updates_existing_location(client):
         "name": "Updated Storage",
     }
 
-    response = client.put("/api/v1/locations/1", json=data)
+    response = client.put("/api/v2/locations/1", json=data)
 
     assert response.status_code == 200
     assert response.json()["code"] == "LOC002"
@@ -246,7 +246,7 @@ def test_put_location_updates_existing_location(client):
 
 
 def test_delete_location_returns_404_for_unknown_id(client):
-    response = client.delete("/api/v1/locations/999")
+    response = client.delete("/api/v2/locations/999")
     assert response.status_code == 404
 
 
@@ -258,10 +258,10 @@ def test_delete_location_twice_returns_404(client):
         name = "Main Storage"
 
     client.session.stored = StoredLocation()
-    first_response = client.delete("/api/v1/locations/1")
+    first_response = client.delete("/api/v2/locations/1")
     assert first_response.status_code == 200
     assert first_response.json()["detail"] == ("Location deleted successfully")
 
-    second_response = client.delete("/api/v1/locations/1")
+    second_response = client.delete("/api/v2/locations/1")
 
     assert second_response.status_code == 404

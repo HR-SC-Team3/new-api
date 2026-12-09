@@ -49,7 +49,7 @@ from schemas import ItemAmount, Transfer
 
 # region Shared helpers
 def _url(base_url, path=""):
-    return f"{base_url}/api/v1/transfers{path}"
+    return f"{base_url}/api/v2/transfers{path}"
 
 
 def _get_headers(user_headers, method="get", allowed=True):
@@ -1023,7 +1023,7 @@ def test_put_transfer_commit_moves_stock_between_locations(
         resource="items", method="get", allowed=True
     )
     before = requests.get(
-        f"{base_url}/api/v1/items/{item_id}/inventory",
+        f"{base_url}/api/v2/items/{item_id}/inventory",
         headers=inventory_headers,
     ).json()
     dst_before = next(
@@ -1039,7 +1039,7 @@ def test_put_transfer_commit_moves_stock_between_locations(
     assert response.status_code == 200
 
     after = requests.get(
-        f"{base_url}/api/v1/items/{item_id}/inventory",
+        f"{base_url}/api/v2/items/{item_id}/inventory",
         headers=inventory_headers,
     ).json()
     dst_after = next(
@@ -1104,7 +1104,7 @@ def test_put_transfer_commit_on_already_processed_transfer_double_counts_stock(
         resource="items", method="get", allowed=True
     )
     after = requests.get(
-        f"{base_url}/api/v1/items/{item_id}/inventory",
+        f"{base_url}/api/v2/items/{item_id}/inventory",
         headers=inventory_headers,
     ).json()
     dst_after = next(
