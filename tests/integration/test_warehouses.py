@@ -85,6 +85,39 @@ def created_warehouse(base_url, user_headers, cleanup_warehouses):
     return response.json()
 
 
+@pytest.fixture
+def warehouse_location(base_url, user_headers, created_warehouse):
+    headers = user_headers(
+        resource="locations", method="post", allowed=True
+    )
+    delete_headers = user_headers(
+        resource="locations", method="delete", allowed=True
+    )
+
+    payload = {
+        "id": uuid.uuid4().int % 1_000_000_000 + 1_000_000_000,
+        "code": f"LOC-{uuid.uuid4().hex}",
+        "warehouse_id": created_warehouse["id"],
+        "name": "Test Warehouse Location",
+    }
+
+    response = requests.post(
+        f"{base_url}/api/v1/locations",
+        headers=headers,
+        json=payload,
+    )
+
+    assert response.status_code == 201, response.text
+    location = response.json()
+
+    yield location
+
+    requests.delete(
+        f"{base_url}/api/v1/locations/{location['id']}",
+        headers=delete_headers,
+    )
+
+
 # endregion
 
 
@@ -341,13 +374,8 @@ def test_get_warehouse_locations_returns_200(
     assert isinstance(response.json(), list)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Cannot create a related location because the "
-    "location creation endpoint is not implemented yet.",
-)
 def test_get_warehouse_locations_belong_to_requested_warehouse(
-    base_url, user_headers, created_warehouse
+    base_url, user_headers, created_warehouse, warehouse_location
 ):
     existing = created_warehouse
     warehouse_headers = _get_headers(user_headers)
@@ -374,13 +402,8 @@ def test_get_warehouse_locations_belong_to_requested_warehouse(
         assert direct.json() == location
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Cannot create a related location because the "
-    "location creation endpoint is not implemented yet.",
-)
 def test_get_warehouse_locations_match_documented_schema(
-    base_url, user_headers, created_warehouse
+    base_url, user_headers, created_warehouse, warehouse_location
 ):
     existing = created_warehouse
     headers = _get_headers(user_headers)
