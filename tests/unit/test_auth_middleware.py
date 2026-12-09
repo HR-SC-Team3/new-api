@@ -1,9 +1,9 @@
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from permission_users import make_user_for_permutation
 
 import auth
-from permission_users import make_user_for_permutation
 
 
 class FakeCache:
@@ -79,7 +79,9 @@ def test_missing_api_key_returns_401(client):
 
 def test_unknown_api_key_returns_401(client):
     # A generated key that is never added to db_users, so it stays unknown.
-    unknown_key = make_user_for_permutation("warehouses", "get", True)["api_key"]
+    unknown_key = make_user_for_permutation("warehouses", "get", True)[
+        "api_key"
+    ]
     response = client.get(
         "/api/v2/warehouses", headers={auth.API_KEY_HEADER: unknown_key}
     )
@@ -93,7 +95,9 @@ def test_allowed_method_returns_200(client, db_users):
 
 def test_denied_method_returns_403(client, db_users):
     headers = _add_user(db_users, "warehouses", "post", False)
-    assert client.post("/api/v2/warehouses", headers=headers).status_code == 403
+    assert (
+        client.post("/api/v2/warehouses", headers=headers).status_code == 403
+    )
 
 
 def test_missing_resource_entry_is_denied(client, db_users):
