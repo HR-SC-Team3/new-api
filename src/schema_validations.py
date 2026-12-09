@@ -139,10 +139,20 @@ class ItemGroupInput(ItemGroupCreate):
 
 
 class Inventory(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     created_at: datetime | None = None
     updated_at: datetime | None = None
     item_id: PositiveInt
     location_id: PositiveInt
+    quantity_on_hand: NonNegativeInt
+    quantity_expected: NonNegativeInt
+    quantity_ordered: NonNegativeInt
+    quantity_allocated: NonNegativeInt
+
+
+class InventoryInput(BaseModel):
+    item_id: PositiveInt32
+    location_id: PositiveInt32
     quantity_on_hand: NonNegativeInt
     quantity_expected: NonNegativeInt
     quantity_ordered: NonNegativeInt

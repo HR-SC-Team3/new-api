@@ -891,26 +891,96 @@ paths:
             tags:
                 - inventories
             summary: List all inventory rows
+            description: >-
+                Returns inventory rows with optional pagination,
+                filtering by item_id and location_id, and sorting
+            parameters:
+              - name: skip
+                in: query
+                description: Number of records to skip
+                required: false
+                schema:
+                  type: integer
+                  default: 0
+                  minimum: 0
+
+              - name: limit
+                in: query
+                description: Maximum number of records to return
+                required: false
+                schema:
+                  type: integer
+                  default: 100
+                  minimum: 1
+              - name: item_id
+                in: query
+                required: false
+                description: Filter inventory by item ID
+                schema:
+                  type: integer
+                  minimum: 1
+
+              - name: location_id
+                in: query
+                required: false
+                description: Filter inventory by location ID
+                schema:
+                  type: integer
+                  minimum: 1
+
+              - name: sort_by
+                in: query
+                required: false
+                description: Field used to sort inventory rows
+                schema:
+                  type: string
+                  default: item_id
+                  enum:
+                      - item_id
+                      - location_id
+                      - quantity_on_hand
+                      - quantity_expected
+                      - quantity_ordered
+                      - quantity_allocated
+
+              - name: sort_order
+                in: query
+                required: false
+                description: Sorting direction
+                schema:
+                  type: string
+                  default: asc
+                  enum:
+                      - asc
+                      - desc
+
             responses:
                 "200":
-                    description: OK
+                    description: Inventory rows matching the query
                     content:
                         application/json:
                             schema:
                                 type: array
                                 items:
                                     $ref: "#/components/schemas/Inventory"
+                "400":
+                    description: Invalid sorting field
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "422":
+                    description: Invalid query parameters
+                "404":
+                    description: No inventory rows match the query
         post:
             tags:
                 - inventories
-            summary: Create or upsert an inventory row
+            summary: Create an inventory row
             description: >-
-                Upserts on the composite key (item_id, location_id): if a row for that
-                pair already exists it is merged, otherwise a new row is appended.
+                Creates a new inventory row. The item_id and location_id must reference
+                existing resources. If a row already exists for that item and location,
+                returns 409 Conflict.
             requestBody:
                 required: true
                 content:
@@ -919,41 +989,117 @@ paths:
                             $ref: "#/components/schemas/InventoryInput"
             responses:
                 "201":
-                    description: Created
+                    description: Inventory created successfully
+                    headers:
+                        Location:
+                            description: Path of the new inventory row, /api/v1/inventories/{item_id}/{location_id}.
+                            schema:
+                                type: string
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Inventory"
+                "400":
+                    description: Invalid item_id or location_id
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
-    /inventories/{id}:
+                "409":
+                    description: An inventory row already exists for this item_id and location_id
+                "415":
+                    description: Unsupported media type
+    /inventories/{item_id}/{location_id}:
         parameters:
-            - $ref: "#/components/parameters/IdPathParam"
+            - name: item_id
+              in: path
+              required: true
+              schema:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
+            - name: location_id
+              in: path
+              required: true
+              schema:
+                    type: integer
+                    minimum: 1
+                    maximum: 2147483647
         get:
             tags:
                 - inventories
-            summary: Not supported
+            summary: Get an inventory row
             description: >-
-                Inventory rows are keyed on the composite (item_id, location_id) pair,
-                not a surrogate id, so this always 404s. Use /items/{id}/inventory
-                instead.
+                Retrieves an inventory row by its composite item_id and location_id key.
+                Returns 404 if the inventory row does not exist.
             responses:
+                "200":
+                  description: OK
+                  content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/Inventory"
+                "400":
+                    description: Invalid item_id or location_id
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+                "403":
+                    $ref: "#/components/responses/Forbidden"
                 "404":
                     description: Not Found
         put:
             tags:
                 - inventories
-            summary: Not supported
-            description: Always 404s; use POST /inventories to upsert by (item_id, location_id).
+            summary: Updates the row identified by item_id and location_id. The key in the
+                    body must match the URL, and both references must exist.
+            description: Updates an existing inventory row. The item_id and location_id must reference existing resources. Returns 404 if the inventory row does not exist.
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: "#/components/schemas/InventoryInput"
             responses:
+                "200":
+                    description: Inventory updated successfully
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Inventory"
+                "400":
+                    description: Invalid inventory id or foreign key
+                "401":
+                    $ref: "#/components/responses/Unauthorized"
+                "403":
+                    $ref: "#/components/responses/Forbidden"
                 "404":
                     description: Not Found
+                "409":
+                    description: Inventory already exists or a database constraint was violated
+                "415":
+                    description: Unsupported media type
         delete:
             tags:
                 - inventories
-            summary: Not supported
-            description: Always 404s; no delete-by-composite-key route exists.
+            summary: Delete an inventory row
+            description: Deletes an existing inventory row by it item_id and location_id. Returns 404 if the inventory row does not exist.
             responses:
+                "200":
+                    description: Inventory deleted successfully
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    detail:
+                                        type: string
+                                        example: Inventory has been deleted successfully
+                "400":
+                    description: Invalid item_id or location_id
                 "404":
                     description: Not Found
+                "409":
+                    description: Conflict - Inventory row cannot be deleted due to existing dependencies
     /suppliers:
         get:
             tags:
@@ -2116,7 +2262,7 @@ components:
                           minimum: 1
                           maximum: 2147483647
                   required:
-                      - id
+                    - id
         Inventory:
             type: object
             description: Keyed on the composite (item_id, location_id), not a surrogate id.
@@ -2139,8 +2285,16 @@ components:
                 updated_at:
                     type: string
                     format: date-time
+            required:
+                - item_id
+                - location_id
+                - quantity_on_hand
+                - quantity_expected
+                - quantity_ordered
+                - quantity_allocated
         InventoryInput:
             type: object
+            description: A supplied id is ignored; inventory rows are identified by item_id and location_id.
             properties:
                 item_id:
                     type: integer
@@ -2157,6 +2311,10 @@ components:
             required:
                 - item_id
                 - location_id
+                - quantity_on_hand
+                - quantity_expected
+                - quantity_ordered
+                - quantity_allocated
         InventoryTotals:
             type: object
             properties:
