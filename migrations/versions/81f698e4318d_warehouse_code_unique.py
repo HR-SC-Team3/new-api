@@ -1,8 +1,8 @@
-"""warehouse_code_unique
+"""warehouse code unique
 
-Revision ID: 0008
+Revision ID: 81f698e4318d
 Revises: 0007
-Create Date: 2026-12-08 21:40:30.463800
+Create Date: 2026-12-09 12:50:09.698426
 
 """
 
@@ -12,10 +12,11 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision: str = "0008"
+# revision identifiers, used by Alembic.
+revision: str = "81f698e4318d"
 down_revision: Union[str, Sequence[str], None] = "0007"
-branch_labels = None
-depends_on = None
+branch_labels: Union[str, Sequence[str], None] = None
+depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
