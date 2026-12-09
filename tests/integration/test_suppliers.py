@@ -29,6 +29,7 @@ request for everyone, regardless of what that query string would even do.
 
 import json
 import time
+import uuid
 
 import pytest
 import requests
@@ -44,18 +45,93 @@ def _get_headers(user_headers, method="get", allowed=True):
     return user_headers(resource="suppliers", method=method, allowed=allowed)
 
 
-def _first_supplier(base_url, user_headers):
-    headers = _get_headers(user_headers)
-    body = requests.get(_url(base_url), headers=headers).json()
-    assert body, "fixture data/supplier.json is expected to be non-empty"
-    return body[0]
+@pytest.fixture
+def cleanup_suppliers(base_url, user_headers):
+    supplier_ids = []
+
+    yield supplier_ids
+
+    headers = _get_headers(user_headers, method="delete")
+
+    for supplier_id in supplier_ids:
+        requests.delete(_url(base_url, f"/{supplier_id}"), headers=headers)
+
+
+def _unique_code():
+    return f"SUP-{uuid.uuid4().hex}"
+
+
+def _payload(**overrides):
+    return {
+        "code": _unique_code(),
+        "name": "Test Supplier Co",
+        "address": "1 Test Street",
+        "city": "Testville",
+        "zip_code": "0000AA",
+        "province": "Test",
+        "country": "Testland",
+        "contact_name": "Tess Ter",
+        "phone_number": "+31000000000",
+        "reference": "Test",
+        **overrides,
+    }
+
+
+def _post_supplier(base_url, headers, cleanup_suppliers, **kwargs):
+    """POST a supplier and register it for cleanup when it was created."""
+    response = requests.post(_url(base_url), headers=headers, **kwargs)
+
+    if response.status_code == 201:
+        cleanup_suppliers.append(response.json()["id"])
+
+    return response
+
+
+@pytest.fixture
+def created_supplier(base_url, user_headers, cleanup_suppliers):
+    response = _post_supplier(
+        base_url,
+        _get_headers(user_headers, method="post"),
+        cleanup_suppliers,
+        json=_payload(),
+    )
+
+    assert response.status_code == 201, response.text
+
+    return response.json()
+
+
+@pytest.fixture
+def supplier_item(base_url, user_headers, created_supplier):
+    """An item that references `created_supplier`. It is deleted first."""
+    response = requests.post(
+        f"{base_url}/api/v1/items",
+        headers=user_headers(resource="items", method="post", allowed=True),
+        json={
+            "code": f"ITM-{uuid.uuid4().hex}",
+            "supplier_id": created_supplier["id"],
+        },
+    )
+
+    assert response.status_code == 201, response.text
+
+    item = response.json()
+
+    yield item
+
+    requests.delete(
+        f"{base_url}/api/v1/items/{item['id']}",
+        headers=user_headers(resource="items", method="delete", allowed=True),
+    )
 
 
 # endregion
 
 
 # region GET /suppliers (collection)
-def test_get_suppliers_returns_200_with_valid_response(base_url, user_headers):
+def test_get_suppliers_returns_200_with_valid_response(
+    base_url, user_headers, created_supplier
+):
     headers = user_headers(resource="suppliers", method="get", allowed=True)
     response = requests.get(_url(base_url), headers=headers)
 
@@ -66,8 +142,20 @@ def test_get_suppliers_returns_200_with_valid_response(base_url, user_headers):
     assert "id" in body[0]
 
 
-def test_response_body_matches_documented_schema(base_url, user_headers):
+def test_response_body_matches_documented_schema(
+    base_url, user_headers, created_supplier, cleanup_suppliers
+):
     """Field names, types and flat nesting must match `Supplier`."""
+    # A supplier with only the required fields has null optional fields.
+    minimal = _post_supplier(
+        base_url,
+        _get_headers(user_headers, method="post"),
+        cleanup_suppliers,
+        json={"code": _unique_code(), "name": "Minimal Co"},
+    )
+    assert minimal.status_code == 201
+    assert minimal.json()["city"] is None
+
     headers = user_headers(resource="suppliers", method="get", allowed=True)
     response = requests.get(_url(base_url), headers=headers)
 
@@ -256,9 +344,9 @@ def test_error_response_leaks_no_internal_details(base_url):
 
 
 def test_get_supplier_by_id_returns_200_with_correct_resource(
-    base_url, user_headers
+    base_url, user_headers, created_supplier
 ):
-    existing = _first_supplier(base_url, user_headers)
+    existing = created_supplier
     headers = _get_headers(user_headers)
 
     response = requests.get(
@@ -269,8 +357,10 @@ def test_get_supplier_by_id_returns_200_with_correct_resource(
     assert response.json() == existing
 
 
-def test_get_supplier_by_id_matches_documented_schema(base_url, user_headers):
-    existing = _first_supplier(base_url, user_headers)
+def test_get_supplier_by_id_matches_documented_schema(
+    base_url, user_headers, created_supplier
+):
+    existing = created_supplier
     headers = _get_headers(user_headers)
 
     response = requests.get(
@@ -310,9 +400,9 @@ def test_get_supplier_by_id_insufficient_permissions_returns_403(
 
 
 def test_get_supplier_by_id_response_content_type_is_json(
-    base_url, user_headers
+    base_url, user_headers, created_supplier
 ):
-    existing = _first_supplier(base_url, user_headers)
+    existing = created_supplier
     headers = _get_headers(user_headers)
 
     response = requests.get(
@@ -351,8 +441,10 @@ def test_get_supplier_by_malformed_id_error_leaks_no_internal_details(
 # instead of 404.
 
 
-def test_get_supplier_items_returns_200(base_url, user_headers):
-    existing = _first_supplier(base_url, user_headers)
+def test_get_supplier_items_returns_200(
+    base_url, user_headers, created_supplier
+):
+    existing = created_supplier
     headers = _get_headers(user_headers)
 
     response = requests.get(
@@ -364,14 +456,14 @@ def test_get_supplier_items_returns_200(base_url, user_headers):
 
 
 def test_get_supplier_items_are_consistent_with_items_endpoint(
-    base_url, user_headers
+    base_url, user_headers, created_supplier, supplier_item
 ):
     """
     The only "related object" a supplier has is its /items sub-resource.
     Every item it returns should reference this supplier and match the
     standalone /items/{id} record.
     """
-    existing = _first_supplier(base_url, user_headers)
+    existing = created_supplier
     supplier_headers = _get_headers(user_headers)
     item_headers = user_headers(resource="items", method="get", allowed=True)
 
@@ -380,6 +472,7 @@ def test_get_supplier_items_are_consistent_with_items_endpoint(
     )
     assert items_response.status_code == 200
     items = items_response.json()
+    assert items
 
     for item in items:
         assert item["supplier_id"] == existing["id"]
@@ -416,9 +509,9 @@ def test_get_supplier_items_insufficient_permissions_returns_403(
 
 
 def test_get_supplier_items_response_content_type_is_json(
-    base_url, user_headers
+    base_url, user_headers, created_supplier
 ):
-    existing = _first_supplier(base_url, user_headers)
+    existing = created_supplier
     headers = _get_headers(user_headers)
 
     response = requests.get(
@@ -430,6 +523,29 @@ def test_get_supplier_items_response_content_type_is_json(
     )
 
 
+def test_get_supplier_items_returns_full_item_objects(
+    base_url, user_headers, created_supplier, supplier_item
+):
+    """v1 ticket 115: the list holds full item objects, not bare ids."""
+    response = requests.get(
+        _url(base_url, f"/{created_supplier['id']}/items"),
+        headers=_get_headers(user_headers),
+    )
+
+    assert response.status_code == 200
+    assert response.json() == [supplier_item]
+
+
+def test_get_supplier_items_malformed_parent_id_returns_400(
+    base_url, user_headers
+):
+    response = requests.get(
+        _url(base_url, "/not-an-id/items"), headers=_get_headers(user_headers)
+    )
+
+    assert response.status_code == 400
+
+
 # endregion
 
 
@@ -437,24 +553,14 @@ def test_get_supplier_items_response_content_type_is_json(
 
 
 def test_post_supplier_returns_created_resource_with_id(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, cleanup_suppliers
 ):
-    preserve_data_files("supplier.json")
     headers = _get_headers(user_headers, method="post")
-    payload = {
-        "code": "SUP-TEST-1",
-        "name": "Test Supplier Co",
-        "address": "1 Test Street",
-        "city": "Testville",
-        "zip_code": "0000AA",
-        "province": "Test",
-        "country": "Testland",
-        "contact_name": "Tess Ter",
-        "phone_number": "+31000000000",
-        "reference": "Test",
-    }
+    payload = _payload()
 
-    response = requests.post(_url(base_url), headers=headers, json=payload)
+    response = _post_supplier(
+        base_url, headers, cleanup_suppliers, json=payload
+    )
 
     assert response.status_code == 201
     body = response.json()
@@ -464,28 +570,24 @@ def test_post_supplier_returns_created_resource_with_id(
 
 
 def test_post_supplier_response_points_to_new_resource(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, cleanup_suppliers
 ):
-    preserve_data_files("supplier.json")
     headers = _get_headers(user_headers, method="post")
-    existing = _first_supplier(base_url, user_headers)
-    payload = {
-        key: value
-        for key, value in existing.items()
-        if key not in {"id", "created_at", "updated_at"}
-    }
-    payload["code"] = f"{existing['code']}-LOCATE-{existing['id']}"
-    payload["name"] = "Locate Me Co"
-    response = requests.post(_url(base_url), headers=headers, json=payload)
+
+    response = _post_supplier(
+        base_url, headers, cleanup_suppliers, json=_payload()
+    )
 
     assert response.status_code == 201
-    assert "Location" in response.headers
+    assert (
+        response.headers["Location"]
+        == f"/api/v1/suppliers/{response.json()['id']}"
+    )
 
 
 def test_post_supplier_missing_required_fields_returns_400(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers
 ):
-    preserve_data_files("supplier.json")
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(_url(base_url), headers=headers, json={})
@@ -493,10 +595,7 @@ def test_post_supplier_missing_required_fields_returns_400(
     assert response.status_code in (400, 422)
 
 
-def test_post_supplier_invalid_field_type_is_rejected(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("supplier.json")
+def test_post_supplier_invalid_field_type_is_rejected(base_url, user_headers):
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
@@ -508,44 +607,58 @@ def test_post_supplier_invalid_field_type_is_rejected(
     assert response.status_code in (400, 422)
 
 
-def test_post_supplier_duplicate_id_returns_conflict(
-    base_url, user_headers, preserve_data_files
+def test_post_supplier_existing_id_is_ignored(
+    base_url, user_headers, created_supplier, cleanup_suppliers
 ):
-    preserve_data_files("supplier.json")
-    existing = _first_supplier(base_url, user_headers)
+    """The server always generates the id (ticket 20, change from v1)."""
     headers = _get_headers(user_headers, method="post")
 
-    response = requests.post(
-        _url(base_url),
-        headers=headers,
-        json={**existing, "name": "Duplicate Of " + existing["name"]},
+    response = _post_supplier(
+        base_url,
+        headers,
+        cleanup_suppliers,
+        json=_payload(id=created_supplier["id"]),
     )
 
-    assert response.status_code in (409, 422)
+    assert response.status_code == 201
+    assert response.json()["id"] != created_supplier["id"]
+
+
+def test_post_supplier_duplicate_code_returns_conflict(
+    base_url, user_headers, created_supplier, cleanup_suppliers
+):
+    """v1 ticket 107: a supplier code must be unique."""
+    headers = _get_headers(user_headers, method="post")
+
+    response = _post_supplier(
+        base_url,
+        headers,
+        cleanup_suppliers,
+        json=_payload(code=created_supplier["code"]),
+    )
+
+    assert response.status_code == 409
 
 
 def test_post_supplier_is_immediately_retrievable(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, cleanup_suppliers
 ):
-    preserve_data_files("supplier.json")
     headers = _get_headers(user_headers, method="post")
-    existing = _first_supplier(base_url, user_headers)
-    payload = {
-        **existing,
-        "id": 555555,
-        "code": "SUP-555555",
-        "name": "Retrievable Co",
-    }
-    create_response = requests.post(
-        _url(base_url), headers=headers, json=payload
+    create_response = _post_supplier(
+        base_url,
+        headers,
+        cleanup_suppliers,
+        json=_payload(name="Retrievable Co"),
     )
     assert create_response.status_code == 201
+    new_id = create_response.json()["id"]
 
     get_headers = _get_headers(user_headers)
-    get_response = requests.get(_url(base_url, "/555555"), headers=get_headers)
+    get_response = requests.get(
+        _url(base_url, f"/{new_id}"), headers=get_headers
+    )
 
     assert get_response.status_code == 200
-    assert get_response.json() is not None
     assert get_response.json()["name"] == "Retrievable Co"
 
 
@@ -580,10 +693,7 @@ def test_post_supplier_insufficient_permissions_returns_403(
     assert response.status_code == 403
 
 
-def test_post_supplier_wrong_content_type_is_rejected(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("supplier.json")
+def test_post_supplier_wrong_content_type_is_rejected(base_url, user_headers):
     headers = {
         **_get_headers(user_headers, method="post"),
         "Content-Type": "text/plain",
@@ -598,19 +708,7 @@ def test_post_supplier_wrong_content_type_is_rejected(
     assert response.status_code == 415
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "A malformed (non-JSON) body makes json.loads() raise, which is "
-        "caught only by the generic `except Exception: "
-        "send_response(500)` wrapper in do_POST. "
-        "Actual: 500. Expected: 400/422."
-    ),
-)
-def test_post_supplier_malformed_json_body_returns_400(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("supplier.json")
+def test_post_supplier_malformed_json_body_returns_400(base_url, user_headers):
     headers = {
         **_get_headers(user_headers, method="post"),
         "Content-Type": "application/json",
@@ -624,9 +722,8 @@ def test_post_supplier_malformed_json_body_returns_400(
 
 
 def test_post_supplier_malformed_json_body_leaks_no_internal_details(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers
 ):
-    preserve_data_files("supplier.json")
     headers = {
         **_get_headers(user_headers, method="post"),
         "Content-Type": "application/json",
@@ -654,10 +751,9 @@ def test_post_supplier_malformed_json_body_leaks_no_internal_details(
 
 
 def test_put_supplier_valid_payload_returns_200(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, created_supplier
 ):
-    preserve_data_files("supplier.json")
-    existing = _first_supplier(base_url, user_headers)
+    existing = created_supplier
     headers = _get_headers(user_headers, method="put")
 
     updated = {**existing, "name": "Updated Name Co"}
@@ -669,10 +765,9 @@ def test_put_supplier_valid_payload_returns_200(
 
 
 def test_put_supplier_update_is_persisted(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, created_supplier
 ):
-    preserve_data_files("supplier.json")
-    existing = _first_supplier(base_url, user_headers)
+    existing = created_supplier
     headers = _get_headers(user_headers, method="put")
 
     updated = {**existing, "name": "Persisted Name Co"}
@@ -689,17 +784,16 @@ def test_put_supplier_update_is_persisted(
 
 
 def test_put_supplier_nonexistent_id_returns_404(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, created_supplier
 ):
-    preserve_data_files("supplier.json")
     headers = _get_headers(user_headers, method="put")
 
-    existing = _first_supplier(base_url, user_headers)
-    missing_id = 999999999999
+    existing = created_supplier
+    missing_id = 999999
     payload = {
         **existing,
         "id": missing_id,
-        "code": "SUP-GHOST-999999999999",
+        "code": _unique_code(),
         "name": "Ghost Co",
     }
 
@@ -711,14 +805,11 @@ def test_put_supplier_nonexistent_id_returns_404(
     assert response.status_code == 404
 
 
-def test_put_supplier_malformed_id_returns_400(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("supplier.json")
+def test_put_supplier_malformed_id_returns_400(base_url, user_headers):
     headers = _get_headers(user_headers, method="put")
 
     response = requests.put(
-        _url(base_url, "/not-an-id"), headers=headers, json={"name": "x"}
+        _url(base_url, "/not-an-id"), headers=headers, json=_payload()
     )
 
     assert response.status_code == 400
@@ -751,6 +842,54 @@ def test_put_supplier_insufficient_permissions_returns_403(
     assert response.status_code == 403
 
 
+def test_put_supplier_body_id_must_match_url(
+    base_url, user_headers, created_supplier
+):
+    response = requests.put(
+        _url(base_url, f"/{created_supplier['id']}"),
+        headers=_get_headers(user_headers, method="put"),
+        json=_payload(id=created_supplier["id"] + 1),
+    )
+
+    assert response.status_code == 400
+
+
+def test_put_supplier_duplicate_code_returns_conflict(
+    base_url, user_headers, created_supplier, cleanup_suppliers
+):
+    """v1 ticket 107: a supplier code must be unique."""
+    other = _post_supplier(
+        base_url,
+        _get_headers(user_headers, method="post"),
+        cleanup_suppliers,
+        json=_payload(),
+    )
+    assert other.status_code == 201
+
+    response = requests.put(
+        _url(base_url, f"/{other.json()['id']}"),
+        headers=_get_headers(user_headers, method="put"),
+        json=_payload(code=created_supplier["code"]),
+    )
+
+    assert response.status_code == 409
+
+
+def test_put_supplier_replaces_the_whole_record(
+    base_url, user_headers, created_supplier
+):
+    """An omitted optional field is cleared, not kept."""
+    response = requests.put(
+        _url(base_url, f"/{created_supplier['id']}"),
+        headers=_get_headers(user_headers, method="put"),
+        json={"code": created_supplier["code"], "name": "Only Name Co"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Only Name Co"
+    assert response.json()["city"] is None
+
+
 # endregion
 
 
@@ -758,10 +897,9 @@ def test_put_supplier_insufficient_permissions_returns_403(
 
 
 def test_delete_supplier_valid_id_returns_200(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, created_supplier
 ):
-    preserve_data_files("supplier.json")
-    existing = _first_supplier(base_url, user_headers)
+    existing = created_supplier
     headers = _get_headers(user_headers, method="delete")
 
     response = requests.delete(
@@ -772,10 +910,9 @@ def test_delete_supplier_valid_id_returns_200(
 
 
 def test_delete_supplier_resource_is_actually_gone(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, created_supplier
 ):
-    preserve_data_files("supplier.json")
-    existing = _first_supplier(base_url, user_headers)
+    existing = created_supplier
     delete_headers = _get_headers(user_headers, method="delete")
 
     delete_response = requests.delete(
@@ -790,10 +927,7 @@ def test_delete_supplier_resource_is_actually_gone(
     assert get_response.status_code == 404
 
 
-def test_delete_supplier_nonexistent_id_returns_404(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("supplier.json")
+def test_delete_supplier_nonexistent_id_returns_404(base_url, user_headers):
     headers = _get_headers(user_headers, method="delete")
 
     response = requests.delete(_url(base_url, "/999999"), headers=headers)
@@ -801,10 +935,7 @@ def test_delete_supplier_nonexistent_id_returns_404(
     assert response.status_code == 404
 
 
-def test_delete_supplier_malformed_id_returns_400(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("supplier.json")
+def test_delete_supplier_malformed_id_returns_400(base_url, user_headers):
     headers = _get_headers(user_headers, method="delete")
 
     response = requests.delete(_url(base_url, "/not-an-id"), headers=headers)
@@ -813,10 +944,9 @@ def test_delete_supplier_malformed_id_returns_400(
 
 
 def test_delete_supplier_repeated_delete_returns_404_not_500(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, created_supplier
 ):
-    preserve_data_files("supplier.json")
-    existing = _first_supplier(base_url, user_headers)
+    existing = created_supplier
     headers = _get_headers(user_headers, method="delete")
 
     first = requests.delete(
@@ -843,6 +973,18 @@ def test_delete_supplier_insufficient_permissions_returns_403(
     response = requests.delete(_url(base_url, "/1"), headers=headers)
 
     assert response.status_code == 403
+
+
+def test_delete_supplier_with_items_returns_conflict(
+    base_url, user_headers, created_supplier, supplier_item
+):
+    """An item still references the supplier, so it cannot be deleted."""
+    response = requests.delete(
+        _url(base_url, f"/{created_supplier['id']}"),
+        headers=_get_headers(user_headers, method="delete"),
+    )
+
+    assert response.status_code == 409
 
 
 # endregion

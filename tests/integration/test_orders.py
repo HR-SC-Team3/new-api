@@ -225,7 +225,7 @@ def test_post_order_returns_created_order(
 
     body = response.json()
 
-    assert body["id"] == 999999
+    assert body["id"] != 999999
     assert body["items"][0]["unit_price"] == 10.4
 
 
@@ -241,16 +241,18 @@ def test_post_order_is_saved(base_url, user_headers, preserve_data_files):
     )
 
     assert response.status_code == 201
+    created_order = response.json()
 
     get_response = requests.get(
-        f"{base_url}/api/v1/orders/999998", headers=_get_headers(user_headers)
+        f"{base_url}/api/v1/orders/{created_order['id']}",
+        headers=_get_headers(user_headers),
     )
 
     assert get_response.status_code == 200
 
     body = get_response.json()
 
-    assert body["id"] == 999998
+    assert body["id"] == created_order["id"]
 
 
 def test_post_order_adds_timestamps(
@@ -260,14 +262,17 @@ def test_post_order_adds_timestamps(
 
     headers = _get_headers(user_headers, method="post")
 
-    requests.post(
+    create_response = requests.post(
         f"{base_url}/api/v1/orders",
         headers=headers,
         json=_order_payload(999997),
     )
+    assert create_response.status_code == 201
+    created_order = create_response.json()
 
     response = requests.get(
-        f"{base_url}/api/v1/orders/999997", headers=_get_headers(user_headers)
+        f"{base_url}/api/v1/orders/{created_order['id']}",
+        headers=_get_headers(user_headers),
     )
 
     assert response.status_code == 200
@@ -296,18 +301,14 @@ def test_post_order_without_permission_returns_403(base_url, user_headers):
     assert response.status_code == 403
 
 
-def test_post_order_missing_fields_returns_400(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("order.json")
-
+def test_post_order_minimal_body_returns_422(base_url, user_headers):
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
-        f"{base_url}/api/v1/orders", headers=headers, json={"id": 999996}
+        f"{base_url}/api/v1/orders", headers=headers, json={}
     )
 
-    assert response.status_code in (400, 422)
+    assert response.status_code == 422
 
 
 def test_post_order_invalid_field_type_returns_400(

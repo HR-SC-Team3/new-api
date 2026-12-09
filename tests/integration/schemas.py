@@ -49,14 +49,14 @@ class Supplier(BaseModel):
     id: int
     code: str
     name: str
-    address: str
-    city: str
-    zip_code: str
-    province: str
-    country: str
-    contact_name: str
-    phone_number: str
-    reference: str
+    address: str | None = None
+    city: str | None = None
+    zip_code: str | None = None
+    province: str | None = None
+    country: str | None = None
+    contact_name: str | None = None
+    phone_number: str | None = None
+    reference: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -108,14 +108,6 @@ class Transfer(BaseModel):
     items: list[ItemAmount]
 
 
-class Location(BaseModel):
-    id: int
-    warehouse_id: int
-    code: str
-    name: str
-    created_at: datetime
-    updated_at: datetime
-
 class Shipment(BaseModel):
     id: int
     reference: str
@@ -128,7 +120,8 @@ class Shipment(BaseModel):
     payment_type: str
     created_at: datetime
     updated_at: datetime
-    
+
+
 class Client(BaseModel):
     id: int
     name: str
@@ -142,14 +135,16 @@ class Client(BaseModel):
     contact_email: str
     created_at: datetime
     updated_at: datetime
-    
+
+
 class ItemType(BaseModel):
     id: int
     name: str
     description: str
     created_at: datetime
     updated_at: datetime
-    
+
+
 class Item(BaseModel):
     id: int
     code: str
@@ -169,6 +164,7 @@ class Item(BaseModel):
     supplier_sku: str
     created_at: datetime
     updated_at: datetime
+
 
 class ItemLine(BaseModel):
     id: int

@@ -15,10 +15,13 @@ PositiveInt32 = Annotated[int, Field(gt=0, le=MAX_INT32)]
 Int32 = Annotated[int, Field(ge=-MAX_INT32 - 1, le=MAX_INT32)]
 # item.unit_weight is NUMERIC(8, 3).
 UnitWeight = Annotated[float, Field(ge=0, le=99999.999)]
+OrderUnitPrice = Annotated[float, Field(ge=0, le=99_999_999.99)]
 
 
 class ItemAmount(BaseModel):
     """A `{item_id, amount}` line, embedded in orders and transfers."""
+
+    model_config = ConfigDict(from_attributes=True)
 
     item_id: PositiveInt
     amount: PositiveInt
@@ -51,19 +54,39 @@ class Location(BaseModel):
 
 
 class Supplier(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     created_at: datetime | None = None
     updated_at: datetime | None = None
     id: PositiveInt
     code: str
     name: str
-    address: str
-    city: str
-    zip_code: str
-    province: str
-    country: str
-    contact_name: str
-    phone_number: str
-    reference: str
+    address: str | None = None
+    city: str | None = None
+    zip_code: str | None = None
+    province: str | None = None
+    country: str | None = None
+    contact_name: str | None = None
+    phone_number: str | None = None
+    reference: str | None = None
+
+
+class SupplierCreate(BaseModel):
+    # No id: the server generates it, and an id from the client is ignored.
+    code: str
+    name: str
+    address: str | None = None
+    city: str | None = None
+    zip_code: str | None = None
+    province: str | None = None
+    country: str | None = None
+    contact_name: str | None = None
+    phone_number: str | None = None
+    reference: str | None = None
+
+
+class SupplierInput(SupplierCreate):
+    # Optional: PUT takes the id from the URL.
+    id: PositiveInt32 | None = None
 
 
 class ItemGroup(BaseModel):
@@ -108,6 +131,8 @@ class InventoryInput(BaseModel):
 
 
 class Order(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     created_at: datetime | None = None
     updated_at: datetime | None = None
     id: PositiveInt
@@ -122,6 +147,35 @@ class Order(BaseModel):
     ship_to_client_id: PositiveInt
     bill_to_client_id: PositiveInt
     items: list[ItemAmount]
+
+
+class OrderLineItem(BaseModel):
+    item_id: PositiveInt32
+    amount: PositiveInt32
+
+
+class OrderLineItemInput(BaseModel):
+    item_id: PositiveInt32
+    amount: PositiveInt32
+    unit_price: OrderUnitPrice | None = None
+
+
+class OrderCreate(BaseModel):
+    client_id: PositiveInt32
+    order_date: datetime
+    request_date: datetime
+    reference: str
+    customer_po_number: str
+    order_status: str
+    shipping_notes: str | None = None
+    warehouse_id: PositiveInt32
+    ship_to_client_id: PositiveInt32
+    bill_to_client_id: PositiveInt32
+    items: list[OrderLineItemInput] | None = None
+
+
+class OrderInput(OrderCreate):
+    id: PositiveInt32
 
 
 class Transfer(BaseModel):
@@ -175,6 +229,7 @@ class ItemType(BaseModel):
 
 class Item(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
     id: PositiveInt
     code: str
     description: str | None = None
@@ -227,8 +282,18 @@ class InventoryTotals(BaseModel):
 
 
 class ItemLine(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     created_at: datetime | None = None
     updated_at: datetime | None = None
     id: PositiveInt
     name: str
-    description: str
+    description: str | None = None
+
+
+class ItemLineCreate(BaseModel):
+    name: str
+    description: str | None = None
+
+
+class ItemLineInput(ItemLineCreate):
+    id: PositiveInt32 | None = None

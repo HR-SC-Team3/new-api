@@ -38,6 +38,9 @@ following rules. The v1 rule "never change application behavior" does **not** ap
 
 - Reject hand-made schema changes. Require a migration.
 - Reject edits to a migration that was already merged.
+- Reject a hand-picked revision number (for example `0008`). New migrations use the random ID
+  from `uv run alembic revision -m "<message>"`. The history must have one head
+  (`uv run python scripts/check_migrations.py`).
 - Reject any edit to `data/*.json` or any use of v1 JSON files as the source of truth.
 - Tests must create their own data at runtime. They must not depend on hand-added rows.
 - Redis is a cache only. Flag any change where a read can return stale data after a write.
