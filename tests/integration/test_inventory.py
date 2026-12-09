@@ -387,8 +387,7 @@ def test_post_inventory_existing_pair_returns_409_without_changing_row(
 
     get_headers = _get_headers(user_headers)
     get_response = requests.get(
-        f"{base_url}/api/v1/inventories/"
-        f"{item_id}/{location_id}",
+        f"{base_url}/api/v1/inventories/{item_id}/{location_id}",
         headers=get_headers,
     )
     assert get_response.status_code == 200
