@@ -43,7 +43,10 @@ ticket says otherwise. Keep this in mind for every PR:
 3. **Keep the contract in sync.** Update `api-doc.yml` in the same PR as the code. Put
    response models in `tests/integration/schemas.py`.
 4. **Database changes go through migrations.** Never edit a merged migration. Never edit v1
-   `data/*.json` files. Tests create their own data at runtime.
+   `data/*.json` files. Tests create their own data at runtime. Make migrations with
+   `alembic revision -m "<message>"` and keep the random revision ID (no hand-picked
+   numbers). The history must have one head: if another migration merged first, update your
+   `down_revision`. Run `python scripts/check_migrations.py` to check.
 5. **Use the permission helper.** Go through `scripts/permission_users.py` (the
    `user_headers` fixture). Do not hardcode users or API keys, and do not skip tests for
    permission reasons.
@@ -162,7 +165,8 @@ existing resources - see `scripts/check_test_parity.py`.
 
 - [ ] The PR links a ticket, and any difference from v1 behavior is named in it
 - [ ] `api-doc.yml` is updated if endpoint behavior changed
-- [ ] Database changes use a new migration (no edits to merged migrations)
+- [ ] Database changes use a new migration (no edits to merged migrations), with a random
+      revision ID and `python scripts/check_migrations.py` passing
 - [ ] Test users were created via `permission_users.py` / `user_headers`, not by hand
 - [ ] Test names are unique per file, and new endpoints have tests
 - [ ] No dead code, no secrets committed
