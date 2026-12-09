@@ -12,7 +12,7 @@ info:
     every documented route on a live run of the server.
   version: 1.0.0
 servers:
-  - url: http://localhost:3000/api/v1
+  - url: http://localhost:3000/api/v2
 security:
   - ApiKeyAuth: []
 tags:
