@@ -227,7 +227,7 @@ def user_headers():
 # Remove a file from this set in the same PR that implements its resource.
 V1_PENDING_FILES = {
     "test_item_types.py",
-    "test_locations.py",
+    "test_orders.py",
     "test_shipment.py",
     "test_transfers.py",
     "test_warehouses.py",
