@@ -61,6 +61,19 @@ jobs:
           uv run ruff check --output-format=github "${files[@]}"
           uv run ruff format --check "${files[@]}"
 
+  migrations:
+    name: Migration history
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --group dev
+      # One head, and random revision IDs for new migrations. No database.
+      - name: Check Alembic heads and revision IDs
+        run: uv run python scripts/check_migrations.py
+
   test:
     name: Unit and integration tests
     runs-on: ubuntu-latest
