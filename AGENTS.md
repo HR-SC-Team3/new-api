@@ -161,7 +161,7 @@ coupling in a ticketed PR, and keep the test assertions the same:
   v2 needs its own server start (for example uvicorn) or a base URL from an environment
   variable.
 - `conftest.py` reads and writes `data/user.json` to create permission users, and uses
-  `preserve_data_files` and the `/api/v1/_test/reset-cache` endpoint. v2 has no JSON data
+  `preserve_data_files` and the `/api/v2/_test/reset-cache` endpoint. v2 has no JSON data
   files. Rewrite the helper to create users in PostgreSQL (or through the API).
 - Several `test_*.py` files read `api/models/*.py` at import time (`*_MODEL_SOURCE`). These
   are v1 source files, so collection fails. Remove them (see rule 8).

@@ -123,7 +123,7 @@ def test_auth_runs_before_the_content_type_check():
     from main import app
 
     response = TestClient(app).post(
-        "/api/v1/item_groups",
+        "/api/v2/item_groups",
         content="x",
         headers={"Content-Type": "text/plain"},
     )

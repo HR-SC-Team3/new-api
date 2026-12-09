@@ -18,7 +18,7 @@ from schema_validations import (
 )
 
 router = APIRouter(
-    prefix="/api/v1/item_lines",
+    prefix="/api/v2/item_lines",
     tags=["item_lines"],
 )
 
@@ -51,7 +51,7 @@ def create_item_line(data: ItemLineCreate, response: Response):
             session.commit()
             session.refresh(item_line)
 
-        response.headers["Location"] = f"/api/v1/item_lines/{item_line.id}"
+        response.headers["Location"] = f"/api/v2/item_lines/{item_line.id}"
 
         return item_line
 

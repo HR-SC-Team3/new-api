@@ -7,7 +7,7 @@ from db import get_session_factory
 from models import User
 
 API_KEY_HEADER = "API_KEY"
-API_PREFIX = "/api/v1/"
+API_PREFIX = "/api/v2/"
 
 # Paths that need no API key (Swagger UI and the hello-world route).
 PUBLIC_PATHS = frozenset({"/", "/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"})

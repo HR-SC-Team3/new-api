@@ -16,7 +16,7 @@ def _get_headers(user_headers, method="get", allowed=True):
 def _get_locations(base_url, user_headers, params=None):
     headers = _get_headers(user_headers)
     return requests.get(
-        f"{base_url}/api/v1/locations", headers=headers, params=params
+        f"{base_url}/api/v2/locations", headers=headers, params=params
     )
 
 
@@ -29,7 +29,7 @@ def _first_location(base_url, user_headers, location_id):
 def _location_by_id(base_url, user_headers, location_id):
     headers = _get_headers(user_headers)
     return requests.get(
-        f"{base_url}/api/v1/locations/{location_id}", headers=headers
+        f"{base_url}/api/v2/locations/{location_id}", headers=headers
     )
 
 
@@ -153,14 +153,14 @@ def test_get_location_response_matches_documented_schema(
 def test_get_locations_response_time_is_reasonable(base_url, user_headers):
     headers = _get_headers(user_headers)
     start = time.monotonic()
-    response = requests.get(f"{base_url}/api/v1/locations", headers=headers)
+    response = requests.get(f"{base_url}/api/v2/locations", headers=headers)
     elapsed = time.monotonic() - start
     assert response.status_code != 500
     assert elapsed < 0.5, f"GET /locations took {elapsed:.2f}s"
 
 
 def test_get_locations_requires_authentication(base_url, user_headers):
-    response = requests.get(f"{base_url}/api/v1/locations")
+    response = requests.get(f"{base_url}/api/v2/locations")
     assert response.status_code == 401
 
 
@@ -171,7 +171,7 @@ def test_get_locations_insufficient_permissions_returns_403(
         base_url,
         user_headers,
         method="get",
-        path="/api/v1/locations",
+        path="/api/v2/locations",
         allowed=False,
     )
     assert response.status_code == 403
@@ -192,7 +192,7 @@ def test_get_locations_response_content_type_is_json(
 def test_get_locations_error_does_not_leak_internal_data(
     base_url,
 ):
-    response = requests.get(f"{base_url}/api/v1/locations")
+    response = requests.get(f"{base_url}/api/v2/locations")
     assert response.status_code == 401
     _error_text_does_not_leak(response)
 
@@ -400,7 +400,7 @@ def test_get_location_by_id_malformed_id_does_not_return_500(
 ):
     headers = _get_headers(user_headers)
     response = requests.get(
-        f"{base_url}/api/v1/locations/not-an-id", headers=headers
+        f"{base_url}/api/v2/locations/not-an-id", headers=headers
     )
     assert response.status_code != 500
 
@@ -451,7 +451,7 @@ def test_get_location_by_id_response_content_type_is_json(
 
 
 def test_get_location_by_id_requires_authentication(base_url):
-    response = requests.get(f"{base_url}/api/v1/locations/1")
+    response = requests.get(f"{base_url}/api/v2/locations/1")
     assert response.status_code == 401
 
 
@@ -462,7 +462,7 @@ def test_get_location_by_id_insufficient_permissions_returns_403(
         base_url,
         user_headers,
         method="get",
-        path="/api/v1/locations/1",
+        path="/api/v2/locations/1",
         allowed=False,
     )
     assert response.status_code == 403
@@ -484,7 +484,7 @@ def test_post_location_returns_201(base_url, user_headers, location_records):
     headers = _get_headers(user_headers, method="post")
     payload = _valid_location_payload(location_records["warehouse_id"])
     response = requests.post(
-        f"{base_url}/api/v1/locations", headers=headers, json=payload
+        f"{base_url}/api/v2/locations", headers=headers, json=payload
     )
     if response.status_code == 201:
         location_records["track_created"](response.json()["id"])
@@ -498,7 +498,7 @@ def test_post_location_returns_201(base_url, user_headers, location_records):
 
 def test_post_location_requires_authentication(base_url, location_records):
     response = requests.post(
-        f"{base_url}/api/v1/locations",
+        f"{base_url}/api/v2/locations",
         json=_valid_location_payload(location_records["warehouse_id"]),
     )
     assert response.status_code == 401
@@ -513,7 +513,7 @@ def test_post_location_insufficient_permission_returns_403(
         base_url,
         user_headers,
         method="post",
-        path="/api/v1/locations",
+        path="/api/v2/locations",
         allowed=False,
         json=_valid_location_payload(location_records["warehouse_id"]),
     )
@@ -524,7 +524,7 @@ def test_post_location_requires_application_json(base_url, user_headers):
     headers = _get_headers(user_headers, method="post")
     headers["Content-Type"] = "text/plain"
     response = requests.post(
-        f"{base_url}/api/v1/locations",
+        f"{base_url}/api/v2/locations",
         headers=headers,
         data="This is not a json file",
     )
@@ -540,7 +540,7 @@ def test_post_location_accepts_application_json(
     )
     headers["Content-Type"] = "application/json"
     response = requests.post(
-        f"{base_url}/api/v1/locations",
+        f"{base_url}/api/v2/locations",
         headers=headers,
         json=_valid_location_payload(location_records["warehouse_id"]),
     )
@@ -559,7 +559,7 @@ def test_post_location_missing_required_field_is_rejected(
     payload = _valid_location_payload(location_records["warehouse_id"])
     payload.pop("code")
     response = requests.post(
-        f"{base_url}/api/v1/locations",
+        f"{base_url}/api/v2/locations",
         headers=headers,
         json=payload,
     )
@@ -592,7 +592,7 @@ def test_post_location_rejects_invalid_field_type(
     payload = _valid_location_payload(location_records["warehouse_id"])
     payload[field] = value
     response = requests.post(
-        f"{base_url}/api/v1/locations",
+        f"{base_url}/api/v2/locations",
         headers=headers,
         json=payload,
     )
@@ -613,7 +613,7 @@ def test_post_location_duplicate_id_is_handled(
     payload["id"] = existing["id"]
 
     response = requests.post(
-        f"{base_url}/api/v1/locations",
+        f"{base_url}/api/v2/locations",
         headers=headers,
         json=payload,
     )
@@ -624,7 +624,7 @@ def test_post_location_duplicate_id_is_handled(
     )
     duplicate_code_payload["id"] = uuid.uuid4().int % 2_000_000_000 + 1
     first_code_response = requests.post(
-        f"{base_url}/api/v1/locations",
+        f"{base_url}/api/v2/locations",
         headers=headers,
         json=duplicate_code_payload,
     )
@@ -634,7 +634,7 @@ def test_post_location_duplicate_id_is_handled(
 
     duplicate_code_payload["id"] += 1
     second_code_response = requests.post(
-        f"{base_url}/api/v1/locations",
+        f"{base_url}/api/v2/locations",
         headers=headers,
         json=duplicate_code_payload,
     )
@@ -656,7 +656,7 @@ def test_post_location_unexpected_field_is_handled_consistently(
     payload = _valid_location_payload(location_records["warehouse_id"])
     payload["unexpected_field"] = "should-not-be-accepted"
     response = requests.post(
-        f"{base_url}/api/v1/locations",
+        f"{base_url}/api/v2/locations",
         headers=headers,
         json=payload,
     )
@@ -679,7 +679,7 @@ def test_post_location_invalid_foreign_key_is_rejected(
     payload = _valid_location_payload(location_records["warehouse_id"])
     payload["warehouse_id"] = 999999999
     response = requests.post(
-        f"{base_url}/api/v1/locations",
+        f"{base_url}/api/v2/locations",
         headers=headers,
         json=payload,
     )
@@ -700,7 +700,7 @@ def test_post_location_is_immediately_retrievable(
     )
     payload = _valid_location_payload(location_records["warehouse_id"])
     response = requests.post(
-        f"{base_url}/api/v1/locations",
+        f"{base_url}/api/v2/locations",
         headers=headers,
         json=payload,
     )
@@ -741,7 +741,7 @@ def test_post_location_response_content_type_is_json(
         method="post",
     )
     response = requests.post(
-        f"{base_url}/api/v1/locations",
+        f"{base_url}/api/v2/locations",
         headers=headers,
         json=_valid_location_payload(location_records["warehouse_id"]),
     )
@@ -759,7 +759,7 @@ def test_post_location_response_content_type_is_json(
 
 # region PUT location id
 def test_put_location_requires_authentication(base_url):
-    response = requests.put(f"{base_url}/api/v1/locations/1", json={})
+    response = requests.put(f"{base_url}/api/v2/locations/1", json={})
     assert response.status_code == 401
 
 
@@ -770,7 +770,7 @@ def test_put_location_nonexistent_id_returns_404(
     payload = _valid_location_payload(location_records["warehouse_id"])
     payload["id"] = 99999999
     response = requests.put(
-        f"{base_url}/api/v1/locations/99999999",
+        f"{base_url}/api/v2/locations/99999999",
         headers=headers,
         json=payload,
     )
@@ -783,7 +783,7 @@ def test_put_location_malformed_id_returns_400(
     headers = _get_headers(user_headers, method="put")
     payload = _valid_location_payload(location_records["warehouse_id"])
     response = requests.put(
-        f"{base_url}/api/v1/locations/not-an-id",
+        f"{base_url}/api/v2/locations/not-an-id",
         headers=headers,
         json=payload,
     )
@@ -795,7 +795,7 @@ def test_put_locations_malformed_id_does_not_return_500(
 ):
     headers = _get_headers(user_headers, method="put")
     response = requests.put(
-        f"{base_url}/api/v1/locations/not-an-id",
+        f"{base_url}/api/v2/locations/not-an-id",
         headers=headers,
         json=_valid_location_payload(location_records["warehouse_id"]),
     )
@@ -821,7 +821,7 @@ def test_put_location_rejects_invalid_field_value(
         "updated_at": existing["updated_at"],
     }
     response = requests.put(
-        f"{base_url}/api/v1/locations/{existing['id']}",
+        f"{base_url}/api/v2/locations/{existing['id']}",
         headers=headers,
         json=payload,
     )
@@ -851,7 +851,7 @@ def test_put_location_rejects_invalid_foreign_key(
         "updated_at": existing["updated_at"],
     }
     response = requests.put(
-        f"{base_url}/api/v1/locations/{existing['id']}",
+        f"{base_url}/api/v2/locations/{existing['id']}",
         headers=headers,
         json=payload,
     )
@@ -882,7 +882,7 @@ def test_put_location_update_is_persisted(
         "updated_at": existing["updated_at"],
     }
     response = requests.put(
-        f"{base_url}/api/v1/locations/{existing['id']}",
+        f"{base_url}/api/v2/locations/{existing['id']}",
         headers=headers,
         json=payload,
     )
@@ -912,7 +912,7 @@ def test_put_location_partial_payload_behavior(
         "name": "PARTIAL-UPDATE-TEST",
     }
     response = requests.put(
-        f"{base_url}/api/v1/locations/{existing['id']}",
+        f"{base_url}/api/v2/locations/{existing['id']}",
         headers=headers,
         json=payload,
     )
@@ -942,7 +942,7 @@ def test_put_location_response_content_type_is_json(
         "updated_at": existing["updated_at"],
     }
     response = requests.put(
-        f"{base_url}/api/v1/locations/{existing['id']}",
+        f"{base_url}/api/v2/locations/{existing['id']}",
         headers=headers,
         json=payload,
     )
@@ -960,7 +960,7 @@ def test_put_locations_insufficient_permissions_returns_403(
         base_url,
         user_headers,
         method="put",
-        path="/api/v1/locations/1",
+        path="/api/v2/locations/1",
         allowed=False,
         json={},
     )
@@ -986,7 +986,7 @@ def test_put_location_valid_payload_returns_200(
         "updated_at": existing["updated_at"],
     }
     response = requests.put(
-        f"{base_url}/api/v1/locations/{existing['id']}",
+        f"{base_url}/api/v2/locations/{existing['id']}",
         headers=headers,
         json=payload,
     )
@@ -1000,7 +1000,7 @@ def test_put_location_valid_payload_returns_200(
 
 
 def test_delete_location_requires_authentication(base_url):
-    response = requests.delete(f"{base_url}/api/v1/locations/1")
+    response = requests.delete(f"{base_url}/api/v2/locations/1")
     assert response.status_code == 401
 
 
@@ -1009,7 +1009,7 @@ def test_delete_location_insufficient_returns_403(base_url, user_headers):
         base_url,
         user_headers,
         method="delete",
-        path="/api/v1/locations/1",
+        path="/api/v2/locations/1",
         allowed=False,
     )
     assert response.status_code == 403
@@ -1023,7 +1023,7 @@ def test_delete_location_valid_id_returns_success(
     )
     headers = _get_headers(user_headers, method="delete")
     response = requests.delete(
-        f"{base_url}/api/v1/locations/{existing['id']}", headers=headers
+        f"{base_url}/api/v2/locations/{existing['id']}", headers=headers
     )
     assert response.status_code in (200, 204)
 
@@ -1031,7 +1031,7 @@ def test_delete_location_valid_id_returns_success(
 def test_delete_location_nonexistent_id_returns_404(base_url, user_headers):
     headers = _get_headers(user_headers, method="delete")
     response = requests.delete(
-        f"{base_url}/api/v1/locations/999999999", headers=headers
+        f"{base_url}/api/v2/locations/999999999", headers=headers
     )
     assert response.status_code == 404
 
@@ -1047,7 +1047,7 @@ def test_delete_location_removes_resource(
         method="delete",
     )
     response = requests.delete(
-        f"{base_url}/api/v1/locations/{existing['id']}",
+        f"{base_url}/api/v2/locations/{existing['id']}",
         headers=headers,
     )
     assert response.status_code in (200, 204)
@@ -1070,12 +1070,12 @@ def test_delete_location_twice_returns_404(
         method="delete",
     )
     first_response = requests.delete(
-        f"{base_url}/api/v1/locations/{existing['id']}",
+        f"{base_url}/api/v2/locations/{existing['id']}",
         headers=headers,
     )
     assert first_response.status_code == 200
     second_response = requests.delete(
-        f"{base_url}/api/v1/locations/{existing['id']}",
+        f"{base_url}/api/v2/locations/{existing['id']}",
         headers=headers,
     )
     assert second_response.status_code == 404
@@ -1092,7 +1092,7 @@ def test_delete_location_response_content_type(
         method="delete",
     )
     response = requests.delete(
-        f"{base_url}/api/v1/locations/{existing['id']}",
+        f"{base_url}/api/v2/locations/{existing['id']}",
         headers=headers,
     )
     if response.content:
@@ -1123,7 +1123,7 @@ def test_locations_malformed_id_error_does_not_leak_internal_data(
 ):
     headers = _get_headers(user_headers)
     response = requests.get(
-        f"{base_url}/api/v1/locations/not-an-id",
+        f"{base_url}/api/v2/locations/not-an-id",
         headers=headers,
     )
     assert response.status_code != 500

@@ -109,12 +109,12 @@ def client(monkeypatch):
 
 def test_post_stores_a_row_without_the_client_id(client):
     response = client.post(
-        "/api/v1/item_lines", json={"id": 999, "name": "Fresh"}
+        "/api/v2/item_lines", json={"id": 999, "name": "Fresh"}
     )
 
     assert response.status_code == 201
     assert response.json()["id"] == 42
-    assert response.headers["Location"] == "/api/v1/item_lines/42"
+    assert response.headers["Location"] == "/api/v2/item_lines/42"
     assert len(client.session.added) == 1
     assert client.session.added[0].name == "Fresh"
 
@@ -122,7 +122,7 @@ def test_post_stores_a_row_without_the_client_id(client):
 def test_put_with_different_body_id_returns_400(client):
     client.session.stored = object()
 
-    response = client.put("/api/v1/item_lines/5", json={"id": 6, "name": "x"})
+    response = client.put("/api/v2/item_lines/5", json={"id": 6, "name": "x"})
 
     assert response.status_code == 400
 
@@ -133,7 +133,7 @@ def test_get_item_lines_returns_all_records(client):
         type("ItemLine", (), {"id": 2, "name": "Second"})(),
     ]
 
-    response = client.get("/api/v1/item_lines")
+    response = client.get("/api/v2/item_lines")
 
     assert response.status_code == 200
     assert response.json() == [
@@ -157,7 +157,7 @@ def test_get_item_lines_returns_all_records(client):
 def test_get_item_line_returns_record(client):
     client.session.stored = type("ItemLine", (), {"id": 5, "name": "First"})()
 
-    response = client.get("/api/v1/item_lines/5")
+    response = client.get("/api/v2/item_lines/5")
 
     assert response.status_code == 200
     assert response.json() == {
@@ -172,13 +172,13 @@ def test_get_item_line_returns_record(client):
 def test_get_item_line_not_found_returns_404(client):
     client.session.stored = None
 
-    response = client.get("/api/v1/item_lines/5")
+    response = client.get("/api/v2/item_lines/5")
 
     assert response.status_code == 404
 
 
 def test_get_item_line_invalid_id_returns_400(client):
-    response = client.get("/api/v1/item_lines/abc")
+    response = client.get("/api/v2/item_lines/abc")
 
     assert response.status_code == 400
 
@@ -187,7 +187,7 @@ def test_put_item_line_updates_record(client):
     client.session.stored = type("ItemLine", (), {"id": 5, "name": "Old"})()
 
     response = client.put(
-        "/api/v1/item_lines/5",
+        "/api/v2/item_lines/5",
         json={"id": 5, "name": "Updated"},
     )
 
@@ -207,7 +207,7 @@ def test_put_item_line_not_found_returns_404(client):
     client.session.stored = None
 
     response = client.put(
-        "/api/v1/item_lines/5",
+        "/api/v2/item_lines/5",
         json={"name": "Updated"},
     )
 
@@ -218,7 +218,7 @@ def test_delete_item_line_removes_record(client):
     item_line = type("ItemLine", (), {"id": 5, "name": "First"})()
     client.session.stored = item_line
 
-    response = client.delete("/api/v1/item_lines/5")
+    response = client.delete("/api/v2/item_lines/5")
 
     assert response.status_code == 200
     assert response.json() == {"detail": "Item line deleted successfully"}
@@ -228,7 +228,7 @@ def test_delete_item_line_removes_record(client):
 def test_delete_item_line_not_found_returns_404(client):
     client.session.stored = None
 
-    response = client.delete("/api/v1/item_lines/5")
+    response = client.delete("/api/v2/item_lines/5")
 
     assert response.status_code == 404
 
@@ -254,7 +254,7 @@ def test_get_item_line_items_returns_matching_items(client):
         )(),
     ]
 
-    response = client.get("/api/v1/item_lines/5/items")
+    response = client.get("/api/v2/item_lines/5/items")
 
     assert response.status_code == 200
     assert [item["id"] for item in response.json()] == [1, 3]

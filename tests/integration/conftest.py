@@ -99,7 +99,7 @@ def api_server():
             raise RuntimeError(f"API server exited early:\n{output}")
         try:
             requests.get(
-                f"{BASE_URL}/api/v1/warehouses",
+                f"{BASE_URL}/api/v2/warehouses",
                 timeout=1,
             )
             break
@@ -130,7 +130,7 @@ def preserve_data_files(base_url):
     mutation actually persists both on disk *and* in the server's in-memory
     cache for every later test in this session. Restoring the on-disk bytes
     alone isn't enough, the server also needs to be told to reload, via the
-    test-only `/api/v1/_test/reset-cache` endpoint (only reachable when the
+    test-only `/api/v2/_test/reset-cache` endpoint (only reachable when the
     server was started with API_TEST_MODE=1, which api_server does).
     """
     snapshots = {}
@@ -147,7 +147,7 @@ def preserve_data_files(base_url):
         path.write_bytes(original)
 
     if snapshots:
-        requests.post(f"{base_url}/api/v1/_test/reset-cache")
+        requests.post(f"{base_url}/api/v2/_test/reset-cache")
 
 
 @pytest.fixture

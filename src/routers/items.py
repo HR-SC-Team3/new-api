@@ -29,7 +29,7 @@ from schema_validations import (
 )
 
 router = APIRouter(
-    prefix="/api/v1/items",
+    prefix="/api/v2/items",
     tags=["items"],
 )
 
@@ -86,7 +86,7 @@ def create_item(data: ItemCreate, response: Response):
             session.commit()
             session.refresh(item)
 
-        response.headers["Location"] = f"/api/v1/items/{item.id}"
+        response.headers["Location"] = f"/api/v2/items/{item.id}"
 
         return item
 

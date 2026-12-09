@@ -14,7 +14,7 @@ def _get_headers(user_headers, method="get", allowed=True):
 def _first_order(base_url, user_headers):
     headers = _get_headers(user_headers)
 
-    response = requests.get(f"{base_url}/api/v1/orders", headers=headers)
+    response = requests.get(f"{base_url}/api/v2/orders", headers=headers)
 
     assert response.status_code == 200
 
@@ -51,7 +51,7 @@ def _order_payload(order_id=999999):
 def test_get_orders_returns_200(base_url, user_headers):
     headers = _get_headers(user_headers)
 
-    response = requests.get(f"{base_url}/api/v1/orders", headers=headers)
+    response = requests.get(f"{base_url}/api/v2/orders", headers=headers)
 
     assert response.status_code == 200
 
@@ -59,7 +59,7 @@ def test_get_orders_returns_200(base_url, user_headers):
 def test_get_orders_returns_list(base_url, user_headers):
     headers = _get_headers(user_headers)
 
-    response = requests.get(f"{base_url}/api/v1/orders", headers=headers)
+    response = requests.get(f"{base_url}/api/v2/orders", headers=headers)
 
     assert response.status_code == 200
 
@@ -71,7 +71,7 @@ def test_get_orders_returns_list(base_url, user_headers):
 def test_get_orders_content_type_is_json(base_url, user_headers):
     headers = _get_headers(user_headers)
 
-    response = requests.get(f"{base_url}/api/v1/orders", headers=headers)
+    response = requests.get(f"{base_url}/api/v2/orders", headers=headers)
 
     assert response.headers.get("Content-Type", "").startswith(
         "application/json"
@@ -83,7 +83,7 @@ def test_get_orders_response_time(base_url, user_headers):
 
     start = time.monotonic()
 
-    response = requests.get(f"{base_url}/api/v1/orders", headers=headers)
+    response = requests.get(f"{base_url}/api/v2/orders", headers=headers)
 
     elapsed = time.monotonic() - start
 
@@ -92,14 +92,14 @@ def test_get_orders_response_time(base_url, user_headers):
 
 
 def test_get_orders_without_api_key_returns_401(base_url):
-    response = requests.get(f"{base_url}/api/v1/orders")
+    response = requests.get(f"{base_url}/api/v2/orders")
 
     assert response.status_code == 401
 
 
 def test_get_orders_invalid_api_key_returns_401(base_url):
     response = requests.get(
-        f"{base_url}/api/v1/orders", headers={"API_KEY": "invalid-api-key"}
+        f"{base_url}/api/v2/orders", headers={"API_KEY": "invalid-api-key"}
     )
 
     assert response.status_code == 401
@@ -108,7 +108,7 @@ def test_get_orders_invalid_api_key_returns_401(base_url):
 def test_get_orders_without_permission_returns_403(base_url, user_headers):
     headers = _get_headers(user_headers, allowed=False)
 
-    response = requests.get(f"{base_url}/api/v1/orders", headers=headers)
+    response = requests.get(f"{base_url}/api/v2/orders", headers=headers)
 
     assert response.status_code == 403
 
@@ -125,7 +125,7 @@ def test_get_order_returns_200(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/orders/{order['id']}", headers=headers
+        f"{base_url}/api/v2/orders/{order['id']}", headers=headers
     )
 
     assert response.status_code == 200
@@ -137,7 +137,7 @@ def test_get_order_contains_items(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/orders/{order['id']}", headers=headers
+        f"{base_url}/api/v2/orders/{order['id']}", headers=headers
     )
 
     assert response.status_code == 200
@@ -152,7 +152,7 @@ def test_get_nonexistent_order_returns_404(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/orders/999999999", headers=headers
+        f"{base_url}/api/v2/orders/999999999", headers=headers
     )
 
     assert response.status_code == 404
@@ -162,7 +162,7 @@ def test_get_order_malformed_id_returns_400(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/orders/not-an-id", headers=headers
+        f"{base_url}/api/v2/orders/not-an-id", headers=headers
     )
 
     assert response.status_code == 400
@@ -172,14 +172,14 @@ def test_get_order_malformed_id_current_behavior(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/orders/not-an-id", headers=headers
+        f"{base_url}/api/v2/orders/not-an-id", headers=headers
     )
 
     assert response.status_code == 400
 
 
 def test_get_order_without_api_key_returns_401(base_url):
-    response = requests.get(f"{base_url}/api/v1/orders/1")
+    response = requests.get(f"{base_url}/api/v2/orders/1")
 
     assert response.status_code == 401
 
@@ -187,7 +187,7 @@ def test_get_order_without_api_key_returns_401(base_url):
 def test_get_order_without_permission_returns_403(base_url, user_headers):
     headers = _get_headers(user_headers, allowed=False)
 
-    response = requests.get(f"{base_url}/api/v1/orders/1", headers=headers)
+    response = requests.get(f"{base_url}/api/v2/orders/1", headers=headers)
 
     assert response.status_code == 403
 
@@ -204,7 +204,7 @@ def test_post_order_returns_201(base_url, user_headers, preserve_data_files):
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
-        f"{base_url}/api/v1/orders", headers=headers, json=_order_payload()
+        f"{base_url}/api/v2/orders", headers=headers, json=_order_payload()
     )
 
     assert response.status_code == 201
@@ -218,7 +218,7 @@ def test_post_order_returns_created_order(
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
-        f"{base_url}/api/v1/orders", headers=headers, json=_order_payload()
+        f"{base_url}/api/v2/orders", headers=headers, json=_order_payload()
     )
 
     assert response.status_code == 201
@@ -235,7 +235,7 @@ def test_post_order_is_saved(base_url, user_headers, preserve_data_files):
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
-        f"{base_url}/api/v1/orders",
+        f"{base_url}/api/v2/orders",
         headers=headers,
         json=_order_payload(999998),
     )
@@ -244,7 +244,7 @@ def test_post_order_is_saved(base_url, user_headers, preserve_data_files):
     created_order = response.json()
 
     get_response = requests.get(
-        f"{base_url}/api/v1/orders/{created_order['id']}",
+        f"{base_url}/api/v2/orders/{created_order['id']}",
         headers=_get_headers(user_headers),
     )
 
@@ -263,7 +263,7 @@ def test_post_order_adds_timestamps(
     headers = _get_headers(user_headers, method="post")
 
     create_response = requests.post(
-        f"{base_url}/api/v1/orders",
+        f"{base_url}/api/v2/orders",
         headers=headers,
         json=_order_payload(999997),
     )
@@ -271,7 +271,7 @@ def test_post_order_adds_timestamps(
     created_order = create_response.json()
 
     response = requests.get(
-        f"{base_url}/api/v1/orders/{created_order['id']}",
+        f"{base_url}/api/v2/orders/{created_order['id']}",
         headers=_get_headers(user_headers),
     )
 
@@ -285,7 +285,7 @@ def test_post_order_adds_timestamps(
 
 def test_post_order_without_api_key_returns_401(base_url):
     response = requests.post(
-        f"{base_url}/api/v1/orders", json=_order_payload()
+        f"{base_url}/api/v2/orders", json=_order_payload()
     )
 
     assert response.status_code == 401
@@ -295,7 +295,7 @@ def test_post_order_without_permission_returns_403(base_url, user_headers):
     headers = _get_headers(user_headers, method="post", allowed=False)
 
     response = requests.post(
-        f"{base_url}/api/v1/orders", headers=headers, json=_order_payload()
+        f"{base_url}/api/v2/orders", headers=headers, json=_order_payload()
     )
 
     assert response.status_code == 403
@@ -305,7 +305,7 @@ def test_post_order_minimal_body_returns_422(base_url, user_headers):
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
-        f"{base_url}/api/v1/orders", headers=headers, json={}
+        f"{base_url}/api/v2/orders", headers=headers, json={}
     )
 
     assert response.status_code == 422
@@ -322,7 +322,7 @@ def test_post_order_invalid_field_type_returns_400(
     payload["client_id"] = "not-an-integer"
 
     response = requests.post(
-        f"{base_url}/api/v1/orders", headers=headers, json=payload
+        f"{base_url}/api/v2/orders", headers=headers, json=payload
     )
 
     assert response.status_code in (400, 422)
@@ -335,7 +335,7 @@ def test_post_order_malformed_json_returns_400(base_url, user_headers):
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
-        f"{base_url}/api/v1/orders", headers=headers, data="{ invalid json"
+        f"{base_url}/api/v2/orders", headers=headers, data="{ invalid json"
     )
 
     assert response.status_code == 400
@@ -358,7 +358,7 @@ def test_put_order_returns_200(base_url, user_headers, preserve_data_files):
     updated_order["reference"] = "UPDATED-ORDER"
 
     response = requests.put(
-        f"{base_url}/api/v1/orders/{order['id']}",
+        f"{base_url}/api/v2/orders/{order['id']}",
         headers=headers,
         json=updated_order,
     )
@@ -378,7 +378,7 @@ def test_put_order_update_is_persisted(
     updated_order["reference"] = "UPDATED-REFERENCE"
 
     response = requests.put(
-        f"{base_url}/api/v1/orders/{order['id']}",
+        f"{base_url}/api/v2/orders/{order['id']}",
         headers=headers,
         json=updated_order,
     )
@@ -389,7 +389,7 @@ def test_put_order_update_is_persisted(
     assert response.status_code == 200
 
     get_response = requests.get(
-        f"{base_url}/api/v1/orders/{order['id']}",
+        f"{base_url}/api/v2/orders/{order['id']}",
         headers=_get_headers(user_headers),
     )
 
@@ -409,7 +409,7 @@ def test_put_order_rejects_body_id_different_from_url_id(
     mismatched_order = {**order, "id": new_id, "reference": "SHOULD-NOT-SAVE"}
 
     response = requests.put(
-        f"{base_url}/api/v1/orders/{order['id']}",
+        f"{base_url}/api/v2/orders/{order['id']}",
         headers=headers,
         json=mismatched_order,
     )
@@ -418,11 +418,11 @@ def test_put_order_rejects_body_id_different_from_url_id(
     assert "id" in response.json()["error"].lower()
 
     get_original = requests.get(
-        f"{base_url}/api/v1/orders/{order['id']}",
+        f"{base_url}/api/v2/orders/{order['id']}",
         headers=_get_headers(user_headers),
     )
     get_new_id = requests.get(
-        f"{base_url}/api/v1/orders/{new_id}",
+        f"{base_url}/api/v2/orders/{new_id}",
         headers=_get_headers(user_headers),
     )
     assert get_original.status_code == 200
@@ -438,7 +438,7 @@ def test_put_nonexistent_order_returns_404(
     headers = _get_headers(user_headers, method="put")
 
     response = requests.put(
-        f"{base_url}/api/v1/orders/999999999",
+        f"{base_url}/api/v2/orders/999999999",
         headers=headers,
         json=_order_payload(999999999),
     )
@@ -450,7 +450,7 @@ def test_put_order_malformed_id_returns_400(base_url, user_headers):
     headers = _get_headers(user_headers, method="put")
 
     response = requests.put(
-        f"{base_url}/api/v1/orders/not-an-id",
+        f"{base_url}/api/v2/orders/not-an-id",
         headers=headers,
         json=_order_payload(),
     )
@@ -462,7 +462,7 @@ def test_put_order_malformed_id_current_behavior(base_url, user_headers):
     headers = _get_headers(user_headers, method="put")
 
     response = requests.put(
-        f"{base_url}/api/v1/orders/not-an-id",
+        f"{base_url}/api/v2/orders/not-an-id",
         headers=headers,
         json=_order_payload(),
     )
@@ -472,7 +472,7 @@ def test_put_order_malformed_id_current_behavior(base_url, user_headers):
 
 def test_put_order_without_api_key_returns_401(base_url):
     response = requests.put(
-        f"{base_url}/api/v1/orders/1", json=_order_payload(1)
+        f"{base_url}/api/v2/orders/1", json=_order_payload(1)
     )
 
     assert response.status_code == 401
@@ -482,7 +482,7 @@ def test_put_order_without_permission_returns_403(base_url, user_headers):
     headers = _get_headers(user_headers, method="put", allowed=False)
 
     response = requests.put(
-        f"{base_url}/api/v1/orders/1", headers=headers, json=_order_payload(1)
+        f"{base_url}/api/v2/orders/1", headers=headers, json=_order_payload(1)
     )
 
     assert response.status_code == 403
@@ -502,7 +502,7 @@ def test_delete_order_returns_200(base_url, user_headers, preserve_data_files):
     headers = _get_headers(user_headers, method="delete")
 
     response = requests.delete(
-        f"{base_url}/api/v1/orders/{order['id']}", headers=headers
+        f"{base_url}/api/v2/orders/{order['id']}", headers=headers
     )
 
     assert response.status_code == 200
@@ -518,13 +518,13 @@ def test_delete_order_removes_order(
     headers = _get_headers(user_headers, method="delete")
 
     response = requests.delete(
-        f"{base_url}/api/v1/orders/{order['id']}", headers=headers
+        f"{base_url}/api/v2/orders/{order['id']}", headers=headers
     )
 
     assert response.status_code == 200
 
     get_response = requests.get(
-        f"{base_url}/api/v1/orders/{order['id']}",
+        f"{base_url}/api/v2/orders/{order['id']}",
         headers=_get_headers(user_headers),
     )
 
@@ -539,14 +539,14 @@ def test_delete_nonexistent_order_returns_404(
     headers = _get_headers(user_headers, method="delete")
 
     response = requests.delete(
-        f"{base_url}/api/v1/orders/999999999", headers=headers
+        f"{base_url}/api/v2/orders/999999999", headers=headers
     )
 
     assert response.status_code == 404
 
 
 def test_delete_order_without_api_key_returns_401(base_url):
-    response = requests.delete(f"{base_url}/api/v1/orders/1")
+    response = requests.delete(f"{base_url}/api/v2/orders/1")
 
     assert response.status_code == 401
 
@@ -554,7 +554,7 @@ def test_delete_order_without_api_key_returns_401(base_url):
 def test_delete_order_without_permission_returns_403(base_url, user_headers):
     headers = _get_headers(user_headers, method="delete", allowed=False)
 
-    response = requests.delete(f"{base_url}/api/v1/orders/1", headers=headers)
+    response = requests.delete(f"{base_url}/api/v2/orders/1", headers=headers)
 
     assert response.status_code == 403
 
@@ -571,7 +571,7 @@ def test_get_order_items_returns_200(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/orders/{order['id']}/items", headers=headers
+        f"{base_url}/api/v2/orders/{order['id']}/items", headers=headers
     )
 
     assert response.status_code == 200
@@ -584,7 +584,7 @@ def test_get_order_items_schema(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/orders/{order['id']}/items", headers=headers
+        f"{base_url}/api/v2/orders/{order['id']}/items", headers=headers
     )
 
     assert response.status_code == 200
@@ -599,7 +599,7 @@ def test_get_order_items_only_contains_expected_fields(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/orders/{order['id']}/items", headers=headers
+        f"{base_url}/api/v2/orders/{order['id']}/items", headers=headers
     )
 
     assert response.status_code == 200
@@ -609,7 +609,7 @@ def test_get_order_items_only_contains_expected_fields(base_url, user_headers):
 
 
 def test_get_order_items_without_api_key(base_url):
-    response = requests.get(f"{base_url}/api/v1/orders/1/items")
+    response = requests.get(f"{base_url}/api/v2/orders/1/items")
 
     assert response.status_code == 401
 
@@ -618,7 +618,7 @@ def test_get_order_items_without_permission(base_url, user_headers):
     headers = _get_headers(user_headers, allowed=False)
 
     response = requests.get(
-        f"{base_url}/api/v1/orders/1/items", headers=headers
+        f"{base_url}/api/v2/orders/1/items", headers=headers
     )
 
     assert response.status_code == 403
@@ -642,7 +642,7 @@ def test_put_order_items_returns_200(
     items = [{"item_id": 1, "amount": 2}]
 
     response = requests.put(
-        f"{base_url}/api/v1/orders/{order['id']}/items",
+        f"{base_url}/api/v2/orders/{order['id']}/items",
         headers=headers,
         json=items,
     )
@@ -662,7 +662,7 @@ def test_put_order_items_is_persisted(
     items = [{"item_id": 1, "amount": 5}]
 
     response = requests.put(
-        f"{base_url}/api/v1/orders/{order['id']}/items",
+        f"{base_url}/api/v2/orders/{order['id']}/items",
         headers=headers,
         json=items,
     )
@@ -670,7 +670,7 @@ def test_put_order_items_is_persisted(
     assert response.status_code == 200
 
     get_response = requests.get(
-        f"{base_url}/api/v1/orders/{order['id']}/items",
+        f"{base_url}/api/v2/orders/{order['id']}/items",
         headers=_get_headers(user_headers),
     )
 
@@ -680,7 +680,7 @@ def test_put_order_items_is_persisted(
 
 
 def test_put_order_items_without_api_key(base_url):
-    response = requests.put(f"{base_url}/api/v1/orders/1/items", json=[])
+    response = requests.put(f"{base_url}/api/v2/orders/1/items", json=[])
 
     assert response.status_code == 401
 
@@ -689,7 +689,7 @@ def test_put_order_items_without_permission(base_url, user_headers):
     headers = _get_headers(user_headers, method="put", allowed=False)
 
     response = requests.put(
-        f"{base_url}/api/v1/orders/1/items", headers=headers, json=[]
+        f"{base_url}/api/v2/orders/1/items", headers=headers, json=[]
     )
 
     assert response.status_code == 403
@@ -722,7 +722,7 @@ def test_post_order_rejects_out_of_range_item_line(
     payload["items"] = [{**payload["items"][0], **line_override}]
 
     response = requests.post(
-        f"{base_url}/api/v1/orders",
+        f"{base_url}/api/v2/orders",
         headers=_get_headers(user_headers, method="post"),
         json=payload,
     )

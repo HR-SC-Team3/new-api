@@ -14,7 +14,7 @@ from schema_validations import (
     SupplierInput,
 )
 
-router = APIRouter(prefix="/api/v1/suppliers", tags=["suppliers"])
+router = APIRouter(prefix="/api/v2/suppliers", tags=["suppliers"])
 
 DUPLICATE_CODE = "A supplier with this code already exists"
 
@@ -45,7 +45,7 @@ def create_supplier(data: SupplierCreate, response: Response):
             session.commit()
             session.refresh(supplier)
 
-        response.headers["Location"] = f"/api/v1/suppliers/{supplier.id}"
+        response.headers["Location"] = f"/api/v2/suppliers/{supplier.id}"
 
         return supplier
 

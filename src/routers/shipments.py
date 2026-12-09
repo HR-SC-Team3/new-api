@@ -2,7 +2,7 @@ from fastapi import APIRouter, status
 from routers.stub_helpers import NOT_IMPLEMENTED, _not_implemented
 from schema_validations import Shipment as ShipmentSchema
 
-router = APIRouter(prefix="/api/v1/shipments", tags=["shipments"])
+router = APIRouter(prefix="/api/v2/shipments", tags=["shipments"])
 
 @router.get("", response_model=list[ShipmentSchema], responses=NOT_IMPLEMENTED)
 def list_shipments():

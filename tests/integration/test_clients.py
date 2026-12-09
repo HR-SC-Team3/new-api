@@ -14,7 +14,7 @@ def _get_headers(user_headers, method="get", allowed=True):
 def _first_client(base_url, user_headers):
     headers = _get_headers(user_headers)
 
-    response = requests.get(f"{base_url}/api/v1/clients", headers=headers)
+    response = requests.get(f"{base_url}/api/v2/clients", headers=headers)
 
     assert response.status_code == 200
 
@@ -42,7 +42,7 @@ def _client_payload(client_id=999999):
 
 def _create_client(base_url, user_headers):
     response = requests.post(
-        f"{base_url}/api/v1/clients",
+        f"{base_url}/api/v2/clients",
         headers=_get_headers(user_headers, method="post"),
         json=_client_payload(),
     )
@@ -60,7 +60,7 @@ def _create_client(base_url, user_headers):
 def test_get_clients_returns_200(base_url, user_headers):
     headers = _get_headers(user_headers)
 
-    response = requests.get(f"{base_url}/api/v1/clients", headers=headers)
+    response = requests.get(f"{base_url}/api/v2/clients", headers=headers)
 
     assert response.status_code == 200
 
@@ -68,7 +68,7 @@ def test_get_clients_returns_200(base_url, user_headers):
 def test_get_clients_returns_list(base_url, user_headers):
     headers = _get_headers(user_headers)
 
-    response = requests.get(f"{base_url}/api/v1/clients", headers=headers)
+    response = requests.get(f"{base_url}/api/v2/clients", headers=headers)
 
     assert response.status_code == 200
 
@@ -80,7 +80,7 @@ def test_get_clients_returns_list(base_url, user_headers):
 def test_get_clients_schema(base_url, user_headers):
     headers = _get_headers(user_headers)
 
-    response = requests.get(f"{base_url}/api/v1/clients", headers=headers)
+    response = requests.get(f"{base_url}/api/v2/clients", headers=headers)
 
     assert response.status_code == 200
 
@@ -91,7 +91,7 @@ def test_get_clients_schema(base_url, user_headers):
 def test_get_clients_content_type_is_json(base_url, user_headers):
     headers = _get_headers(user_headers)
 
-    response = requests.get(f"{base_url}/api/v1/clients", headers=headers)
+    response = requests.get(f"{base_url}/api/v2/clients", headers=headers)
 
     assert response.headers.get("Content-Type", "").startswith(
         "application/json"
@@ -103,7 +103,7 @@ def test_get_clients_response_time(base_url, user_headers):
 
     start = time.monotonic()
 
-    response = requests.get(f"{base_url}/api/v1/clients", headers=headers)
+    response = requests.get(f"{base_url}/api/v2/clients", headers=headers)
 
     elapsed = time.monotonic() - start
 
@@ -112,14 +112,14 @@ def test_get_clients_response_time(base_url, user_headers):
 
 
 def test_get_clients_without_api_key_returns_401(base_url):
-    response = requests.get(f"{base_url}/api/v1/clients")
+    response = requests.get(f"{base_url}/api/v2/clients")
 
     assert response.status_code == 401
 
 
 def test_get_clients_invalid_api_key_returns_401(base_url):
     response = requests.get(
-        f"{base_url}/api/v1/clients", headers={"API_KEY": "invalid-api-key"}
+        f"{base_url}/api/v2/clients", headers={"API_KEY": "invalid-api-key"}
     )
 
     assert response.status_code == 401
@@ -128,7 +128,7 @@ def test_get_clients_invalid_api_key_returns_401(base_url):
 def test_get_clients_without_permission_returns_403(base_url, user_headers):
     headers = _get_headers(user_headers, allowed=False)
 
-    response = requests.get(f"{base_url}/api/v1/clients", headers=headers)
+    response = requests.get(f"{base_url}/api/v2/clients", headers=headers)
 
     assert response.status_code == 403
 
@@ -145,7 +145,7 @@ def test_get_client_returns_200(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/clients/{client['id']}", headers=headers
+        f"{base_url}/api/v2/clients/{client['id']}", headers=headers
     )
 
     assert response.status_code == 200
@@ -157,7 +157,7 @@ def test_get_client_schema(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/clients/{client['id']}", headers=headers
+        f"{base_url}/api/v2/clients/{client['id']}", headers=headers
     )
 
     assert response.status_code == 200
@@ -169,7 +169,7 @@ def test_get_nonexistent_client_returns_404(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/clients/999999999", headers=headers
+        f"{base_url}/api/v2/clients/999999999", headers=headers
     )
 
     assert response.status_code == 404
@@ -179,7 +179,7 @@ def test_get_client_malformed_id_returns_400(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/clients/not-an-id", headers=headers
+        f"{base_url}/api/v2/clients/not-an-id", headers=headers
     )
 
     assert response.status_code == 400
@@ -189,14 +189,14 @@ def test_get_client_malformed_id_current_behavior(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/clients/not-an-id", headers=headers
+        f"{base_url}/api/v2/clients/not-an-id", headers=headers
     )
 
     assert response.status_code == 400
 
 
 def test_get_client_without_api_key_returns_401(base_url):
-    response = requests.get(f"{base_url}/api/v1/clients/1")
+    response = requests.get(f"{base_url}/api/v2/clients/1")
 
     assert response.status_code == 401
 
@@ -204,7 +204,7 @@ def test_get_client_without_api_key_returns_401(base_url):
 def test_get_client_without_permission_returns_403(base_url, user_headers):
     headers = _get_headers(user_headers, allowed=False)
 
-    response = requests.get(f"{base_url}/api/v1/clients/1", headers=headers)
+    response = requests.get(f"{base_url}/api/v2/clients/1", headers=headers)
 
     assert response.status_code == 403
 
@@ -221,7 +221,7 @@ def test_post_client_returns_201(base_url, user_headers, preserve_data_files):
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
-        f"{base_url}/api/v1/clients", headers=headers, json=_client_payload()
+        f"{base_url}/api/v2/clients", headers=headers, json=_client_payload()
     )
 
     assert response.status_code == 201
@@ -235,14 +235,14 @@ def test_post_client_id_is_generated(
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
-        f"{base_url}/api/v1/clients", headers=headers, json=_client_payload()
+        f"{base_url}/api/v2/clients", headers=headers, json=_client_payload()
     )
 
     assert response.status_code == 201
 
     body = response.json()
 
-    assert response.headers["Location"] == f"/api/v1/clients/{body['id']}"
+    assert response.headers["Location"] == f"/api/v2/clients/{body['id']}"
     assert body["id"] != 999999
 
 
@@ -252,7 +252,7 @@ def test_post_client_is_saved(base_url, user_headers, preserve_data_files):
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
-        f"{base_url}/api/v1/clients",
+        f"{base_url}/api/v2/clients",
         headers=headers,
         json=_client_payload(999998),
     )
@@ -261,7 +261,7 @@ def test_post_client_is_saved(base_url, user_headers, preserve_data_files):
 
     client_id = response.json()["id"]
     get_response = requests.get(
-        f"{base_url}/api/v1/clients/{client_id}",
+        f"{base_url}/api/v2/clients/{client_id}",
         headers=_get_headers(user_headers),
     )
 
@@ -280,7 +280,7 @@ def test_post_client_adds_timestamps(
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
-        f"{base_url}/api/v1/clients",
+        f"{base_url}/api/v2/clients",
         headers=headers,
         json=_client_payload(999997),
     )
@@ -289,7 +289,7 @@ def test_post_client_adds_timestamps(
 
     client_id = response.json()["id"]
     get_response = requests.get(
-        f"{base_url}/api/v1/clients/{client_id}",
+        f"{base_url}/api/v2/clients/{client_id}",
         headers=_get_headers(user_headers),
     )
 
@@ -303,7 +303,7 @@ def test_post_client_adds_timestamps(
 
 def test_post_client_without_api_key_returns_401(base_url):
     response = requests.post(
-        f"{base_url}/api/v1/clients", json=_client_payload()
+        f"{base_url}/api/v2/clients", json=_client_payload()
     )
 
     assert response.status_code == 401
@@ -313,7 +313,7 @@ def test_post_client_without_permission_returns_403(base_url, user_headers):
     headers = _get_headers(user_headers, method="post", allowed=False)
 
     response = requests.post(
-        f"{base_url}/api/v1/clients", headers=headers, json=_client_payload()
+        f"{base_url}/api/v2/clients", headers=headers, json=_client_payload()
     )
 
     assert response.status_code == 403
@@ -327,7 +327,7 @@ def test_post_client_missing_fields_returns_400(
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
-        f"{base_url}/api/v1/clients", headers=headers, json={"id": 999996}
+        f"{base_url}/api/v2/clients", headers=headers, json={"id": 999996}
     )
 
     assert response.status_code in (400, 422)
@@ -344,7 +344,7 @@ def test_post_client_invalid_field_type_returns_400(
     payload["name"] = 12345
 
     response = requests.post(
-        f"{base_url}/api/v1/clients", headers=headers, json=payload
+        f"{base_url}/api/v2/clients", headers=headers, json=payload
     )
 
     assert response.status_code in (400, 422)
@@ -357,7 +357,7 @@ def test_post_client_malformed_json_returns_400(base_url, user_headers):
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
-        f"{base_url}/api/v1/clients", headers=headers, data="{ invalid json"
+        f"{base_url}/api/v2/clients", headers=headers, data="{ invalid json"
     )
 
     assert response.status_code == 400
@@ -380,7 +380,7 @@ def test_put_client_returns_200(base_url, user_headers, preserve_data_files):
     updated_client["name"] = "Updated Client"
 
     response = requests.put(
-        f"{base_url}/api/v1/clients/{client['id']}",
+        f"{base_url}/api/v2/clients/{client['id']}",
         headers=headers,
         json=updated_client,
     )
@@ -401,7 +401,7 @@ def test_put_client_update_is_persisted(
     updated_client["name"] = "UPDATED-CLIENT"
 
     response = requests.put(
-        f"{base_url}/api/v1/clients/{client['id']}",
+        f"{base_url}/api/v2/clients/{client['id']}",
         headers=headers,
         json=updated_client,
     )
@@ -409,7 +409,7 @@ def test_put_client_update_is_persisted(
     assert response.status_code == 200
 
     get_response = requests.get(
-        f"{base_url}/api/v1/clients/{client['id']}",
+        f"{base_url}/api/v2/clients/{client['id']}",
         headers=_get_headers(user_headers),
     )
 
@@ -426,7 +426,7 @@ def test_put_nonexistent_client_returns_404(
     headers = _get_headers(user_headers, method="put")
 
     response = requests.put(
-        f"{base_url}/api/v1/clients/999999999",
+        f"{base_url}/api/v2/clients/999999999",
         headers=headers,
         json=_client_payload(999999999),
     )
@@ -438,7 +438,7 @@ def test_put_client_malformed_id_returns_400(base_url, user_headers):
     headers = _get_headers(user_headers, method="put")
 
     response = requests.put(
-        f"{base_url}/api/v1/clients/not-an-id",
+        f"{base_url}/api/v2/clients/not-an-id",
         headers=headers,
         json=_client_payload(),
     )
@@ -450,7 +450,7 @@ def test_put_client_malformed_id_current_behavior(base_url, user_headers):
     headers = _get_headers(user_headers, method="put")
 
     response = requests.put(
-        f"{base_url}/api/v1/clients/not-an-id",
+        f"{base_url}/api/v2/clients/not-an-id",
         headers=headers,
         json=_client_payload(),
     )
@@ -460,7 +460,7 @@ def test_put_client_malformed_id_current_behavior(base_url, user_headers):
 
 def test_put_client_without_api_key_returns_401(base_url):
     response = requests.put(
-        f"{base_url}/api/v1/clients/1", json=_client_payload(1)
+        f"{base_url}/api/v2/clients/1", json=_client_payload(1)
     )
 
     assert response.status_code == 401
@@ -470,7 +470,7 @@ def test_put_client_without_permission_returns_403(base_url, user_headers):
     headers = _get_headers(user_headers, method="put", allowed=False)
 
     response = requests.put(
-        f"{base_url}/api/v1/clients/1",
+        f"{base_url}/api/v2/clients/1",
         headers=headers,
         json=_client_payload(1),
     )
@@ -494,7 +494,7 @@ def test_delete_client_returns_200(
     headers = _get_headers(user_headers, method="delete")
 
     response = requests.delete(
-        f"{base_url}/api/v1/clients/{client['id']}", headers=headers
+        f"{base_url}/api/v2/clients/{client['id']}", headers=headers
     )
 
     assert response.status_code == 200
@@ -510,13 +510,13 @@ def test_delete_client_removes_client(
     headers = _get_headers(user_headers, method="delete")
 
     response = requests.delete(
-        f"{base_url}/api/v1/clients/{client['id']}", headers=headers
+        f"{base_url}/api/v2/clients/{client['id']}", headers=headers
     )
 
     assert response.status_code == 200
 
     get_response = requests.get(
-        f"{base_url}/api/v1/clients/{client['id']}",
+        f"{base_url}/api/v2/clients/{client['id']}",
         headers=_get_headers(user_headers),
     )
 
@@ -531,14 +531,14 @@ def test_delete_nonexistent_client_returns_404(
     headers = _get_headers(user_headers, method="delete")
 
     response = requests.delete(
-        f"{base_url}/api/v1/clients/999999999", headers=headers
+        f"{base_url}/api/v2/clients/999999999", headers=headers
     )
 
     assert response.status_code == 404
 
 
 def test_delete_client_without_api_key_returns_401(base_url):
-    response = requests.delete(f"{base_url}/api/v1/clients/1")
+    response = requests.delete(f"{base_url}/api/v2/clients/1")
 
     assert response.status_code == 401
 
@@ -546,7 +546,7 @@ def test_delete_client_without_api_key_returns_401(base_url):
 def test_delete_client_without_permission_returns_403(base_url, user_headers):
     headers = _get_headers(user_headers, method="delete", allowed=False)
 
-    response = requests.delete(f"{base_url}/api/v1/clients/1", headers=headers)
+    response = requests.delete(f"{base_url}/api/v2/clients/1", headers=headers)
 
     assert response.status_code == 403
 
@@ -563,7 +563,7 @@ def test_get_client_orders_returns_200(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/clients/{client['id']}/orders", headers=headers
+        f"{base_url}/api/v2/clients/{client['id']}/orders", headers=headers
     )
 
     assert response.status_code == 200
@@ -575,7 +575,7 @@ def test_get_client_orders_returns_list(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/clients/{client['id']}/orders", headers=headers
+        f"{base_url}/api/v2/clients/{client['id']}/orders", headers=headers
     )
 
     assert response.status_code == 200
@@ -589,7 +589,7 @@ def test_get_client_orders_schema(base_url, user_headers):
     headers = _get_headers(user_headers)
 
     response = requests.get(
-        f"{base_url}/api/v1/clients/{client['id']}/orders", headers=headers
+        f"{base_url}/api/v2/clients/{client['id']}/orders", headers=headers
     )
 
     assert response.status_code == 200
@@ -599,7 +599,7 @@ def test_get_client_orders_schema(base_url, user_headers):
 
 
 def test_get_client_orders_without_api_key(base_url):
-    response = requests.get(f"{base_url}/api/v1/clients/1/orders")
+    response = requests.get(f"{base_url}/api/v2/clients/1/orders")
 
     assert response.status_code == 401
 
@@ -608,7 +608,7 @@ def test_get_client_orders_without_permission(base_url, user_headers):
     headers = _get_headers(user_headers, allowed=False)
 
     response = requests.get(
-        f"{base_url}/api/v1/clients/1/orders", headers=headers
+        f"{base_url}/api/v2/clients/1/orders", headers=headers
     )
 
     assert response.status_code == 403

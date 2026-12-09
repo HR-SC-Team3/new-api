@@ -2,7 +2,7 @@ from fastapi import APIRouter, status
 from routers.stub_helpers import NOT_IMPLEMENTED, _not_implemented
 from schema_validations import ItemType as ItemTypeSchema
 
-router = APIRouter(prefix="/api/v1/item_types", tags=["item_types"])
+router = APIRouter(prefix="/api/v2/item_types", tags=["item_types"])
 
 @router.get("", response_model=list[ItemTypeSchema], responses=NOT_IMPLEMENTED)
 def list_item_types():

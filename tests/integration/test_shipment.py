@@ -13,7 +13,7 @@ def _get_headers(user_headers, method="get", allowed=True):
 
 def _get_shipments(base_url, user_headers, params=None):
     headers = _get_headers(user_headers)
-    return requests.get(f"{base_url}/api/v1/shipments", headers=headers, params=params,)
+    return requests.get(f"{base_url}/api/v2/shipments", headers=headers, params=params,)
 
 
 def _first_shipment(base_url, user_headers):
@@ -26,7 +26,7 @@ def _first_shipment(base_url, user_headers):
 
 def _shipment_by_id(base_url, user_headers, shipment_id):
     headers = _get_headers(user_headers)
-    return requests.get(f"{base_url}/api/v1/shipments/{shipment_id}", headers= headers)
+    return requests.get(f"{base_url}/api/v2/shipments/{shipment_id}", headers= headers)
 
 def _error_text_does_not_leak(response):
     text_lower = response.text.lower()
@@ -52,8 +52,8 @@ def test_get_shipments_response_matches_documented_schema(base_url, user_headers
     body = response.json()
 
     assert isinstance(body, list)
-    assert len(body) > 0 
-    
+    assert len(body) > 0
+
     assert "id" in body[0]
     assert "reference" in body[0]
     assert "order_id" in body[0]
@@ -74,17 +74,17 @@ def test_get_shipment_response_matches_documented_schema(base_url, user_headers)
 def test_get_shipments_response_time_is_reasonable(base_url, user_headers):
     headers = _get_headers(user_headers)
     start = time.monotonic()
-    response = requests.get(f"{base_url}/api/v1/shipments", headers = headers)
+    response = requests.get(f"{base_url}/api/v2/shipments", headers = headers)
     elapsed = time.monotonic() - start
     assert response.status_code != 500
     assert elapsed < 0.5, (f"GET /shipments took {elapsed:.2f}s")
 
 def test_get_shipments_requires_authentiction(base_url):
-    response = requests.get(f"{base_url}/api/v1/shipments")
+    response = requests.get(f"{base_url}/api/v2/shipments")
     assert response.status_code == 401
 
 def test_get_shipment_insufficient_permissions_returns_403(base_url, user_headers):
-    response = _request_shipment(base_url, user_headers, method="get", path="/api/v1/shipments", allowed=False,)
+    response = _request_shipment(base_url, user_headers, method="get", path="/api/v2/shipments", allowed=False,)
     assert response.status_code == 403
 
 def test_get_shipment_response_content_type_is_json(base_url, user_headers):
@@ -93,7 +93,7 @@ def test_get_shipment_response_content_type_is_json(base_url, user_headers):
     assert response.headers.get("Content-type","",).startswith("application/json")
 
 def test_get_shipments_error_does_not_leak_internal_data(base_url, user_headers):
-    response = requests.get(f"{base_url}/api/v1/shipments")
+    response = requests.get(f"{base_url}/api/v2/shipments")
     assert response.status_code == 401
     _error_text_does_not_leak(response)
 
@@ -102,7 +102,7 @@ def test_get_shipments_error_does_not_leak_internal_data(base_url, user_headers)
 def test_get_shipment_support_pagination(base_url, user_headers):
     headers = _get_headers(user_headers, method="get", allowed=True)
     response = requests.get(
-    f"{base_url}/api/v1/shipments", headers=headers, params={"page": 1, "limit": 2},)
+    f"{base_url}/api/v2/shipments", headers=headers, params={"page": 1, "limit": 2},)
 
     assert response.status_code == 200
     body = response.json()
@@ -114,7 +114,7 @@ def test_get_shipment_support_pagination(base_url, user_headers):
 @pytest.mark.parametrize("filter_type", ["order_id", "shipment_status"],)
 def test_get_shipment_support_filtering(base_url, user_headers, filter_type,):
     existing = _first_shipment(base_url, user_headers)
-    response = _get_shipments(base_url, user_headers,params={filter_type: existing[filter_type]},) 
+    response = _get_shipments(base_url, user_headers,params={filter_type: existing[filter_type]},)
     assert response.status_code == 200
     body = response.json()
     assert isinstance(body, list)
@@ -183,7 +183,7 @@ def test_post_shipment_returns_201(base_url, user_headers, preserve_data_files):
     preserve_data_files("shipment.json")
     headers = _get_headers(user_headers, method="post")
     payload = _valid_shipment_payload(_next_shipment_id(base_url, user_headers))
-    response = requests.post(f"{base_url}/api/v1/shipments", headers=headers, json=payload,)
+    response = requests.post(f"{base_url}/api/v2/shipments", headers=headers, json=payload,)
     assert response.status_code == 201
     assert response.content == b""
 
@@ -193,25 +193,25 @@ def test_post_shipment_without_id_returns_400_or_422(base_url, user_headers, pre
     shipments_before = _get_shipments(base_url, user_headers).json()
     payload = _valid_shipment_payload(1)
     payload.pop("id")
-    response = requests.post(f"{base_url}/api/v1/shipments", headers=headers, json=payload)
+    response = requests.post(f"{base_url}/api/v2/shipments", headers=headers, json=payload)
     assert response.status_code in (400, 422)
     assert _get_shipments(base_url, user_headers).json() == shipments_before
 
 def test_post_shipments_requires_authentication(base_url):
-    response = requests.post(f"{base_url}/api/v1/shipments", json=_valid_shipment_payload(1),)
+    response = requests.post(f"{base_url}/api/v2/shipments", json=_valid_shipment_payload(1),)
 
     assert response.status_code == 401
 
 def test_post_shipment_insufficient_permission_returns_403(base_url, user_headers):
     headers = _get_headers(user_headers, method="post", allowed =False)
-    response = requests.post(f"{base_url}/api/v1/shipments", headers=headers, json=_valid_shipment_payload(1),)
+    response = requests.post(f"{base_url}/api/v2/shipments", headers=headers, json=_valid_shipment_payload(1),)
     assert response.status_code == 403
 
 def test_post_shipment_requires_application_json(base_url, user_headers, preserve_data_files):
     preserve_data_files("shipment.json")
     headers = _get_headers(user_headers, method = "post")
     headers["Content-Type"] ="text/plain"
-    response = requests.post(f"{base_url}/api/v1/shipments", headers=headers, data="this is not json",)
+    response = requests.post(f"{base_url}/api/v2/shipments", headers=headers, data="this is not json",)
     assert response.status_code == 415
 
 def test_post_shipment_rejects_missing_content_type(base_url, user_headers, preserve_data_files):
@@ -219,7 +219,7 @@ def test_post_shipment_rejects_missing_content_type(base_url, user_headers, pres
     headers = _get_headers(user_headers, method ="post")
     headers.pop("Content-Type", None)
     payload = _valid_shipment_payload(_next_shipment_id(base_url, user_headers))
-    response = requests.post(f"{base_url}/api/v1/shipments", headers=headers, data = json.dumps(payload))
+    response = requests.post(f"{base_url}/api/v2/shipments", headers=headers, data = json.dumps(payload))
     assert response.status_code == 415
 
 def test_post_shipment_accepts_json_with_charset(base_url, user_headers, preserve_data_files):
@@ -227,7 +227,7 @@ def test_post_shipment_accepts_json_with_charset(base_url, user_headers, preserv
     headers = _get_headers(user_headers, method="post")
     headers["Content-Type"] = "application/json; charset=utf-8"
     payload = _valid_shipment_payload(_next_shipment_id(base_url, user_headers))
-    response = requests.post(f"{base_url}/api/v1/shipments", headers=headers, data=json.dumps(payload),)
+    response = requests.post(f"{base_url}/api/v2/shipments", headers=headers, data=json.dumps(payload),)
     assert response.status_code != 415
 
 
@@ -236,7 +236,7 @@ def test_post_shipment_accepts_application_json(base_url, user_headers, preserve
     headers = _get_headers(user_headers, method = "post")
     headers["Content-Type"] ="application/json"
     payload = _valid_shipment_payload(_next_shipment_id(base_url, user_headers))
-    response = requests.post(f"{base_url}/api/v1/shipments", headers=headers, json= payload,)
+    response = requests.post(f"{base_url}/api/v2/shipments", headers=headers, json= payload,)
     assert response.status_code != 415
 
 
@@ -246,7 +246,7 @@ def test_post_shipment_missing_required_field_is_rejected(base_url, user_headers
     payload = _valid_shipment_payload(_next_shipment_id(base_url, user_headers))
     shipment_id = payload["id"]
     payload.pop("reference")
-    response = requests.post(f"{base_url}/api/v1/shipments", headers=headers, json=payload,)
+    response = requests.post(f"{base_url}/api/v2/shipments", headers=headers, json=payload,)
     assert response.status_code in (400, 422)
     assert _shipment_by_id(base_url, user_headers, shipment_id).status_code == 404
 
@@ -256,7 +256,7 @@ def test_post_shipment_rejects_invalid_field_type(base_url, user_headers, preser
     payload = _valid_shipment_payload(_next_shipment_id(base_url, user_headers))
     shipment_id = payload["id"]
     payload["order_id"] = "not-an-int"
-    response = requests.post(f"{base_url}/api/v1/shipments", headers=headers, json=payload,)
+    response = requests.post(f"{base_url}/api/v2/shipments", headers=headers, json=payload,)
     assert response.status_code in (400, 422)
     assert _shipment_by_id(base_url, user_headers, shipment_id).status_code == 404
 
@@ -264,7 +264,7 @@ def test_post_shipment_rejects_duplicate_id_without_overwriting_existing(base_ur
     preserve_data_files("shipment.json")
     existing = _first_shipment(base_url, user_headers)
     headers = _get_headers(user_headers, method="post")
-    response = requests.post(f"{base_url}/api/v1/shipments", headers=headers, json=existing)
+    response = requests.post(f"{base_url}/api/v2/shipments", headers=headers, json=existing)
     assert response.status_code in (409, 422)
     assert _shipment_by_id(base_url, user_headers, existing["id"]).json() == existing
 
@@ -275,7 +275,7 @@ def test_post_shipment_duplicate_reference_is_handled(base_url, user_headers, pr
     existing = _first_shipment(base_url, user_headers)
     payload = _valid_shipment_payload(_next_shipment_id(base_url, user_headers))
     payload["reference"] = existing["reference"]
-    response = requests.post(f"{base_url}/api/v1/shipments", headers=headers, json=payload,)
+    response = requests.post(f"{base_url}/api/v2/shipments", headers=headers, json=payload,)
     assert response.status_code in (400, 409, 422)
 
 
@@ -285,7 +285,7 @@ def test_post_shipment_unexpected_field_is_handled_consistently(base_url, user_h
     payload = _valid_shipment_payload(_next_shipment_id(base_url, user_headers))
     shipment_id = payload["id"]
     payload["unexpected_field"] = "should-not-be-accepted"
-    response = requests.post(f"{base_url}/api/v1/shipments", headers=headers, json=payload,)
+    response = requests.post(f"{base_url}/api/v2/shipments", headers=headers, json=payload,)
     assert response.status_code in (400, 422)
     assert _shipment_by_id(base_url, user_headers, shipment_id).status_code == 404
 
@@ -295,7 +295,7 @@ def test_post_shipment_rejects_invalid_foreign_key(base_url, user_headers, prese
     payload = _valid_shipment_payload(_next_shipment_id(base_url, user_headers))
     shipment_id = payload["id"]
     payload["order_id"] = 99999999999
-    response = requests.post(f"{base_url}/api/v1/shipments", headers=headers, json=payload,)
+    response = requests.post(f"{base_url}/api/v2/shipments", headers=headers, json=payload,)
     assert response.status_code in (400, 404, 409, 422)
     assert _shipment_by_id(base_url, user_headers, shipment_id).status_code == 404
 
@@ -303,7 +303,7 @@ def test_post_shipment_is_immendiately_retrieveable(base_url, user_headers, pres
     preserve_data_files("shipment.json")
     headers = _get_headers(user_headers, method = "post")
     payload = _valid_shipment_payload(_next_shipment_id(base_url, user_headers))
-    response = requests.post(f"{base_url}/api/v1/shipments", headers=headers, json=payload,)
+    response = requests.post(f"{base_url}/api/v2/shipments", headers=headers, json=payload,)
     assert response.status_code == 201
     assert response.content == b""
     created_id = payload["id"]
@@ -318,7 +318,7 @@ def test_post_shipment_response_has_no_content_type(base_url, user_headers, pres
     preserve_data_files("shipment.json")
     headers = _get_headers(user_headers, method="post")
     payload = _valid_shipment_payload(_next_shipment_id(base_url, user_headers))
-    response = requests.post(f"{base_url}/api/v1/shipments", headers=headers, json= payload,)
+    response = requests.post(f"{base_url}/api/v2/shipments", headers=headers, json= payload,)
 
     assert response.status_code == 201
     assert response.content == b""
@@ -327,10 +327,10 @@ def test_post_shipment_response_has_no_content_type(base_url, user_headers, pres
 def test_post_shipment_with_items_returns_201(base_url, user_headers, preserve_data_files,):
     preserve_data_files("shipment.json", "shipment_item.json")
     payload = _valid_shipment_payload(_next_shipment_id(base_url, user_headers))
-    item_response = requests.get(f"{base_url}/api/v1/items", headers=user_headers(resource="items", method="get"),)
+    item_response = requests.get(f"{base_url}/api/v2/items", headers=user_headers(resource="items", method="get"),)
     assert item_response.status_code == 200
     payload["items"] = [{"item_id": item_response.json()[0]["id"], "amount": 3}]
-    response = requests.post(f"{base_url}/api/v1/shipments", headers=_get_headers(user_headers, method="post"), json=payload,)
+    response = requests.post(f"{base_url}/api/v2/shipments", headers=_get_headers(user_headers, method="post"), json=payload,)
     assert response.status_code == 201
     created = _shipment_by_id(base_url, user_headers, payload["id"])
     assert created.status_code == 200
@@ -364,7 +364,7 @@ def test_get_shipment_by_id_nonexistent_returns_404(base_url, user_headers,):
 
 def test_get_shipment_by_id_malformed_id_does_not_return_500(base_url, user_headers):
     headers = _get_headers(user_headers)
-    response = requests.get(f"{base_url}/api/v1/shipments/not-an-id", headers = headers)
+    response = requests.get(f"{base_url}/api/v2/shipments/not-an-id", headers = headers)
     assert response.status_code != 500
 
 def test_get_shipment_by_id_response_content_type_is_json(base_url, user_headers):
@@ -375,17 +375,17 @@ def test_get_shipment_by_id_response_content_type_is_json(base_url, user_headers
 
 
 def test_get_shipment_by_id_requires_authentication(base_url):
-    response = requests.get(f"{base_url}/api/v1/shipments/1")
+    response = requests.get(f"{base_url}/api/v2/shipments/1")
     assert response.status_code == 401
 
 def test_get_shipment_by_id_insufficient_permissions_return_403(base_url, user_headers):
-    response = _request_shipment(base_url, user_headers, method="get", path="/api/v1/shipments/1", allowed=False,)
+    response = _request_shipment(base_url, user_headers, method="get", path="/api/v2/shipments/1", allowed=False,)
     assert response.status_code ==403
 
 
 def test_get_shipment_by_id_error_does_not_leak_internal_data(base_url, user_headers,):
     headers = _get_headers(user_headers)
-    response = requests.get(f"{base_url}/api/v1/shipments/999999999", headers=headers,)
+    response = requests.get(f"{base_url}/api/v2/shipments/999999999", headers=headers,)
     assert response.status_code == 404
     _error_text_does_not_leak(response)
 
@@ -393,12 +393,12 @@ def test_get_shipment_by_id_error_does_not_leak_internal_data(base_url, user_hea
 
 #region PUT shipment id
 def test_put_shipment_requires_authentication(base_url):
-    response = requests.put(f"{base_url}/api/v1/shipments/1", json={},)
+    response = requests.put(f"{base_url}/api/v2/shipments/1", json={},)
     assert response.status_code == 401
 
 
 def test_put_shipment_insufficient_permissions_returns_403(base_url, user_headers):
-    response = _request_shipment(base_url, user_headers, method="put", path="/api/v1/shipments/1", allowed=False, json={},)
+    response = _request_shipment(base_url, user_headers, method="put", path="/api/v2/shipments/1", allowed=False, json={},)
     assert response.status_code == 403
 
 def test_put_shipment_valid_payload_returns_200(base_url, user_headers, preserve_data_files):
@@ -416,7 +416,7 @@ def test_put_shipment_valid_payload_returns_200(base_url, user_headers, preserve
         "shipping_method": existing["shipping_method"],
         "payment_type": existing["payment_type"],
     }
-    response = requests.put(f"{base_url}/api/v1/shipments/{existing['id']}", headers=headers, json=payload,)
+    response = requests.put(f"{base_url}/api/v2/shipments/{existing['id']}", headers=headers, json=payload,)
     assert response.status_code == 200
 
 
@@ -437,7 +437,7 @@ def test_put_shipment_nonexistent_id_returns_404(base_url, user_headers):
     }
 
     response = requests.put(
-        f"{base_url}/api/v1/shipments/{missing_id}",
+        f"{base_url}/api/v2/shipments/{missing_id}",
         headers=headers,
         json=payload,
     )
@@ -445,7 +445,7 @@ def test_put_shipment_nonexistent_id_returns_404(base_url, user_headers):
 
 def test_put_shipment_invalid_id_does_not_return_500(base_url, user_headers):
     headers = _get_headers(user_headers, method="put",)
-    response = requests.put(f"{base_url}/api/v1/shipments/not-an-id", headers=headers, json={},)
+    response = requests.put(f"{base_url}/api/v2/shipments/not-an-id", headers=headers, json={},)
     assert response.status_code != 500
 
 
@@ -464,7 +464,7 @@ def test_put_shipment_rejects_invalid_field_value(base_url, user_headers, preser
         "shipping_method": existing["shipping_method"],
         "payment_type": existing["payment_type"],
     }
-    response = requests.put(f"{base_url}/api/v1/shipments/{existing['id']}", headers=headers, json=payload,)
+    response = requests.put(f"{base_url}/api/v2/shipments/{existing['id']}", headers=headers, json=payload,)
     assert response.status_code in (400, 422)
 
 
@@ -483,13 +483,13 @@ def test_put_shipment_rejects_invalid_foreign_key(base_url, user_headers, preser
         "shipping_method": existing["shipping_method"],
         "payment_type": existing["payment_type"],
     }
-    response = requests.put(f"{base_url}/api/v1/shipments/{existing['id']}", headers=headers, json=payload,)
+    response = requests.put(f"{base_url}/api/v2/shipments/{existing['id']}", headers=headers, json=payload,)
     assert response.status_code in (400, 404, 409, 422)
 
 def test_put_shipment_with_items_returns_200(base_url, user_headers, preserve_data_files):
     preserve_data_files("shipment.json", "shipment_item.json", "inventory.json")
     existing = _first_shipment(base_url, user_headers,)
-    item_response = requests.get(f"{base_url}/api/v1/items", headers=user_headers(resource="items", method="get"),)
+    item_response = requests.get(f"{base_url}/api/v2/items", headers=user_headers(resource="items", method="get"),)
     assert item_response.status_code == 200
     payload = {
         "id": existing["id"],
@@ -503,7 +503,7 @@ def test_put_shipment_with_items_returns_200(base_url, user_headers, preserve_da
         "payment_type": existing["payment_type"],
         "items": [{"item_id": item_response.json()[0]["id"], "amount": 4}],
     }
-    response = requests.put(f"{base_url}/api/v1/shipments/{existing['id']}", headers=_get_headers(user_headers, method="put"), json=payload,)
+    response = requests.put(f"{base_url}/api/v2/shipments/{existing['id']}", headers=_get_headers(user_headers, method="put"), json=payload,)
     assert response.status_code == 200
     updated = _shipment_by_id(base_url, user_headers, existing["id"])
     assert updated.status_code == 200
@@ -513,17 +513,17 @@ def test_put_shipment_with_items_returns_200(base_url, user_headers, preserve_da
 
 #region DELETE shipment id
 def test_delete_shipment_requires_authentication(base_url):
-    response = requests.delete(f"{base_url}/api/v1/shipments/1", json={},)
+    response = requests.delete(f"{base_url}/api/v2/shipments/1", json={},)
     assert response.status_code == 401
 
 def test_delete_shipment_insufficient_returns_403(base_url, user_headers):
-    response = _request_shipment(base_url, user_headers, method="delete", path="/api/v1/shipments/1", allowed=False, json={},)
+    response = _request_shipment(base_url, user_headers, method="delete", path="/api/v2/shipments/1", allowed=False, json={},)
     assert response.status_code == 403
 
 
 def test_delete_shipment_nonexistent_id_returns_404(base_url, user_headers,):
     headers = _get_headers(user_headers, method="delete")
-    response = requests.delete(f"{base_url}/api/v1/shipments/999999999", headers=headers,)
+    response = requests.delete(f"{base_url}/api/v2/shipments/999999999", headers=headers,)
     assert response.status_code == 404
 
 
@@ -531,7 +531,7 @@ def test_delete_shipment_removes_resource(base_url, user_headers, preserve_data_
     preserve_data_files("shipment.json")
     existing = _first_shipment(base_url, user_headers,)
     headers = _get_headers(user_headers, method="delete",)
-    response = requests.delete(f"{base_url}/api/v1/shipments/{existing['id']}", headers=headers)
+    response = requests.delete(f"{base_url}/api/v2/shipments/{existing['id']}", headers=headers)
     assert response.status_code in (200, 204)
     get_response = _shipment_by_id(base_url, user_headers, existing["id"],)
     assert get_response.status_code == 404
@@ -541,31 +541,31 @@ def test_delete_shipment_twice_returns_404(base_url, user_headers, preserve_data
     preserve_data_files("shipment.json")
     existing = _first_shipment(base_url, user_headers,)
     headers = _get_headers(user_headers, method="delete",)
-    first_response = requests.delete(f"{base_url}/api/v1/shipments/{existing['id']}", headers=headers,)
+    first_response = requests.delete(f"{base_url}/api/v2/shipments/{existing['id']}", headers=headers,)
     assert first_response.status_code in (200, 204)
-    second_response = requests.delete(f"{base_url}/api/v1/shipments/{existing['id']}", headers=headers,)
+    second_response = requests.delete(f"{base_url}/api/v2/shipments/{existing['id']}", headers=headers,)
     assert second_response.status_code == 404
 
 #endregion
 
 #region GET shipment id orders
 def test_get_shipment_orders_requires_authentication(base_url):
-    response = requests.get(f"{base_url}/api/v1/shipments/1/orders")
+    response = requests.get(f"{base_url}/api/v2/shipments/1/orders")
     assert response.status_code == 401
 
 def test_get_shipment_orders_insufficient_returns_403(base_url, user_headers):
-    response = _request_shipment(base_url, user_headers, method="get", path="/api/v1/shipments/1/orders", allowed=False, json={},)
+    response = _request_shipment(base_url, user_headers, method="get", path="/api/v2/shipments/1/orders", allowed=False, json={},)
     assert response.status_code == 403
 
 def test_get_shipment_order_nonexistent_parent_return_404(base_url, user_headers):
     headers = _get_headers(user_headers, method="get", allowed=True)
-    response = requests.get(f"{base_url}/api/v1/shipments/99999999/orders", headers =headers)
+    response = requests.get(f"{base_url}/api/v2/shipments/99999999/orders", headers =headers)
     assert response.status_code == 404
 
 def test_get_shipment_orders_returns_json(base_url, user_headers,):
     existing = _first_shipment(base_url, user_headers,)
     headers = _get_headers(user_headers)
-    response = requests.get(f"{base_url}/api/v1/shipments/{existing['id']}/orders", headers=headers,)
+    response = requests.get(f"{base_url}/api/v2/shipments/{existing['id']}/orders", headers=headers,)
     assert response.status_code == 200
     body = response.json()
     assert isinstance(body, list)
@@ -576,7 +576,7 @@ def test_get_shipment_orders_returns_json(base_url, user_headers,):
 def test_get_shipment_orders_belongs_to_correct_parent(base_url, user_headers,):
     existing = _first_shipment(base_url, user_headers,)
     headers = _get_headers(user_headers)
-    response = requests.get(f"{base_url}/api/v1/shipments/{existing['id']}/orders", headers=headers,)
+    response = requests.get(f"{base_url}/api/v2/shipments/{existing['id']}/orders", headers=headers,)
     assert response.status_code == 200
     body = response.json()
     assert isinstance(body, list)
@@ -590,17 +590,17 @@ def test_get_shipment_orders_belongs_to_correct_parent(base_url, user_headers,):
 
 #region PUT shipment id orders
 def test_put_shipment_orders_requires_authentication(base_url):
-    response = requests.put(f"{base_url}/api/v1/shipments/1/orders")
+    response = requests.put(f"{base_url}/api/v2/shipments/1/orders")
     assert response.status_code == 401
 
 def test_put_shipment_orders_insufficient_returns_403(base_url, user_headers):
-    response = _request_shipment(base_url, user_headers, method="put", path="/api/v1/shipments/1/orders", allowed=False, json={},)
+    response = _request_shipment(base_url, user_headers, method="put", path="/api/v2/shipments/1/orders", allowed=False, json={},)
     assert response.status_code == 403
 
 def test_put_shipment_order_nonexistent_parent_return_404(base_url, user_headers):
     headers = _get_headers(user_headers, method="put", allowed=True)
     response = requests.put(
-        f"{base_url}/api/v1/shipments/99999999/orders",
+        f"{base_url}/api/v2/shipments/99999999/orders",
         headers=headers,
         json=[],
     )
@@ -609,22 +609,22 @@ def test_put_shipment_order_nonexistent_parent_return_404(base_url, user_headers
 
 #region GET shipment id items
 def test_get_shipment_items_requires_authentication(base_url):
-    response = requests.get(f"{base_url}/api/v1/shipments/1/items")
+    response = requests.get(f"{base_url}/api/v2/shipments/1/items")
     assert response.status_code == 401
 
 def test_get_shipment_items_insufficient_returns_403(base_url, user_headers):
-    response = _request_shipment(base_url, user_headers, method="get", path="/api/v1/shipments/1/items", allowed=False, json={},)
+    response = _request_shipment(base_url, user_headers, method="get", path="/api/v2/shipments/1/items", allowed=False, json={},)
     assert response.status_code == 403
 
 def test_get_shipment_items_nonexistent_parent_return_404(base_url, user_headers):
     headers = _get_headers(user_headers, method="get", allowed=True)
-    response = requests.get(f"{base_url}/api/v1/shipments/99999999/items", headers =headers)
+    response = requests.get(f"{base_url}/api/v2/shipments/99999999/items", headers =headers)
     assert response.status_code == 404
 
 def test_get_shipment_items_returns_json(base_url, user_headers,):
     existing = _first_shipment(base_url, user_headers,)
     headers = _get_headers(user_headers)
-    response = requests.get(f"{base_url}/api/v1/shipments/{existing['id']}/items", headers=headers,)
+    response = requests.get(f"{base_url}/api/v2/shipments/{existing['id']}/items", headers=headers,)
     assert response.status_code == 200
     body = response.json()
     assert isinstance(body, list)
@@ -634,18 +634,18 @@ def test_get_shipment_items_returns_json(base_url, user_headers,):
 
 #PUT shipment id items
 def test_put_shipment_items_requires_authentication(base_url):
-    response = requests.put(f"{base_url}/api/v1/shipments/1/items")
+    response = requests.put(f"{base_url}/api/v2/shipments/1/items")
     assert response.status_code == 401
 
 def test_put_shipment_items_insufficient_returns_403(base_url, user_headers):
     headers = _get_headers(user_headers, method="put", allowed=False,)
-    response = requests.put(f"{base_url}/api/v1/shipments/1/items", headers=headers, json={},)
+    response = requests.put(f"{base_url}/api/v2/shipments/1/items", headers=headers, json={},)
     assert response.status_code == 403
 
 def test_put_shipment_items_nonexistent_parent_return_404(base_url, user_headers):
     headers = _get_headers(user_headers, method="put", allowed=True)
     response = requests.put(
-        f"{base_url}/api/v1/shipments/99999999/items",
+        f"{base_url}/api/v2/shipments/99999999/items",
         headers=headers,
         json=[],
     )
@@ -655,10 +655,10 @@ def test_put_shipment_items_nonexistent_parent_return_404(base_url, user_headers
 
 #region Cross-cutting checks
 def test_shipments_unauthorized_errors_have_consistent_format(base_url,):
-    get_response = requests.get(f"{base_url}/api/v1/shipments")
-    post_response = requests.post(f"{base_url}/api/v1/shipments", json={},)
-    put_response = requests.put(f"{base_url}/api/v1/shipments/1", json={},)
-    delete_response = requests.delete(f"{base_url}/api/v1/shipments/1")
+    get_response = requests.get(f"{base_url}/api/v2/shipments")
+    post_response = requests.post(f"{base_url}/api/v2/shipments", json={},)
+    put_response = requests.put(f"{base_url}/api/v2/shipments/1", json={},)
+    delete_response = requests.delete(f"{base_url}/api/v2/shipments/1")
 
     assert get_response.status_code == 401
     assert post_response.status_code == 401
@@ -673,13 +673,13 @@ def test_shipments_unauthorized_errors_have_consistent_format(base_url,):
 
 def test_shipments_404_error_does_not_leak_internal_data(base_url, user_headers,):
     headers = _get_headers(user_headers)
-    response = requests.get(f"{base_url}/api/v1/shipments/999999999", headers=headers,)
+    response = requests.get(f"{base_url}/api/v2/shipments/999999999", headers=headers,)
     assert response.status_code == 404
     _error_text_does_not_leak(response)
 
 def test_shipments_malformed_id_error_does_not_leak_internal_data(base_url, user_headers,):
     headers = _get_headers(user_headers)
-    response = requests.get(f"{base_url}/api/v1/shipments/not-an-id", headers=headers,)
+    response = requests.get(f"{base_url}/api/v2/shipments/not-an-id", headers=headers,)
     assert response.status_code != 500
     _error_text_does_not_leak(response)
 

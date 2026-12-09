@@ -108,13 +108,13 @@ def test_post_ignores_body_id_and_generates_id(api, submitted_id):
     session.stored = ClientModel(id=7, name="Existing")
 
     response = client.post(
-        "/api/v1/clients",
+        "/api/v2/clients",
         json={"id": submitted_id, **_client_payload()},
     )
 
     assert response.status_code == 201
     assert response.json()["id"] == 42
-    assert response.headers["Location"] == "/api/v1/clients/42"
+    assert response.headers["Location"] == "/api/v2/clients/42"
     assert session.added[0].name == "New client"
     assert session.stored.name == "Existing"
 
@@ -124,7 +124,7 @@ def test_post_client_requires_all_client_fields(api):
     payload = _client_payload()
     payload.pop("contact_email")
 
-    response = client.post("/api/v1/clients", json=payload)
+    response = client.post("/api/v2/clients", json=payload)
 
     assert response.status_code == 422
 
@@ -133,7 +133,7 @@ def test_post_client_returns_409_when_database_constraint_rejects_it(api):
     client, session = api
     session.commit_error = IntegrityError("insert", {}, Exception())
 
-    response = client.post("/api/v1/clients", json=_client_payload())
+    response = client.post("/api/v2/clients", json=_client_payload())
 
     assert response.status_code == 409
     assert response.json()["detail"] == (
@@ -149,7 +149,7 @@ def test_get_clients_returns_all_clients(api):
         ClientModel(id=6, **{**_client_payload(), "name": "Second client"}),
     ]
 
-    response = client.get("/api/v1/clients")
+    response = client.get("/api/v2/clients")
 
     assert response.status_code == 200
     assert [row["name"] for row in response.json()] == [
@@ -161,7 +161,7 @@ def test_get_clients_returns_all_clients(api):
 def test_get_client_rejects_malformed_id_with_400(api):
     client, _ = api
 
-    response = client.get("/api/v1/clients/not-an-id")
+    response = client.get("/api/v2/clients/not-an-id")
 
     assert response.status_code == 400
 
@@ -169,7 +169,7 @@ def test_get_client_rejects_malformed_id_with_400(api):
 def test_get_client_returns_404_for_unknown_id(api):
     client, _ = api
 
-    response = client.get("/api/v1/clients/42")
+    response = client.get("/api/v2/clients/42")
 
     assert response.status_code == 404
 
@@ -179,7 +179,7 @@ def test_put_client_rejects_body_id_that_differs_from_path(api):
     session.stored = ClientModel(id=5, name="Existing")
 
     response = client.put(
-        "/api/v1/clients/5",
+        "/api/v2/clients/5",
         json={"id": 6, **_client_payload()},
     )
 
@@ -192,8 +192,8 @@ def test_delete_client_returns_404_when_repeated(api):
     client, session = api
     session.rowcounts = [1, 0]
 
-    first_response = client.delete("/api/v1/clients/42")
-    repeated_response = client.delete("/api/v1/clients/42")
+    first_response = client.delete("/api/v2/clients/42")
+    repeated_response = client.delete("/api/v2/clients/42")
 
     assert first_response.status_code == 200
     assert repeated_response.status_code == 404
@@ -203,7 +203,7 @@ def test_delete_client_returns_409_when_orders_reference_it(api):
     client, session = api
     session.execute_error = IntegrityError("delete", {}, Exception())
 
-    response = client.delete("/api/v1/clients/42")
+    response = client.delete("/api/v2/clients/42")
 
     assert response.status_code == 409
     assert session.rolled_back
@@ -238,7 +238,7 @@ def test_get_client_orders_returns_complete_order_and_line_item(api):
     )
     session.rows[OrderModel] = [order]
 
-    response = client.get("/api/v1/clients/5/orders")
+    response = client.get("/api/v2/clients/5/orders")
 
     assert response.status_code == 200
     assert response.json() == [
@@ -264,7 +264,7 @@ def test_get_client_orders_returns_complete_order_and_line_item(api):
 def test_get_client_orders_returns_404_for_unknown_client(api):
     client, _ = api
 
-    response = client.get("/api/v1/clients/42/orders")
+    response = client.get("/api/v2/clients/42/orders")
 
     assert response.status_code == 404
 
@@ -273,7 +273,7 @@ def test_get_client_orders_returns_empty_list_when_no_orders_exist(api):
     client, session = api
     session.stored = ClientModel(id=5, name="Client")
 
-    response = client.get("/api/v1/clients/5/orders")
+    response = client.get("/api/v2/clients/5/orders")
 
     assert response.status_code == 200
     assert response.json() == []

@@ -2,7 +2,7 @@ from fastapi import APIRouter, status
 from routers.stub_helpers import NOT_IMPLEMENTED, _not_implemented
 from schema_validations import Transfer as TransferSchema
 
-router = APIRouter(prefix="/api/v1/transfers", tags=["transfers"])
+router = APIRouter(prefix="/api/v2/transfers", tags=["transfers"])
 
 @router.get("", response_model=list[TransferSchema], responses=NOT_IMPLEMENTED)
 def list_transfers():

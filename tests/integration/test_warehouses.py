@@ -10,7 +10,7 @@ from schemas import Location, Warehouse
 
 
 def _url(base_url, path=""):
-    return f"{base_url}/api/v1/warehouses{path}"
+    return f"{base_url}/api/v2/warehouses{path}"
 
 
 def _get_headers(user_headers, method="get", allowed=True):
@@ -100,7 +100,7 @@ def warehouse_location(base_url, user_headers, created_warehouse):
     }
 
     response = requests.post(
-        f"{base_url}/api/v1/locations",
+        f"{base_url}/api/v2/locations",
         headers=headers,
         json=payload,
     )
@@ -111,7 +111,7 @@ def warehouse_location(base_url, user_headers, created_warehouse):
     yield location
 
     requests.delete(
-        f"{base_url}/api/v1/locations/{location['id']}",
+        f"{base_url}/api/v2/locations/{location['id']}",
         headers=delete_headers,
     )
 
@@ -298,7 +298,7 @@ def test_get_warehouse_by_malformed_id_returns_400(base_url, user_headers):
 
 
 def test_get_warehouse_by_id_requires_authentication(base_url):
-    response = requests.get(f"{base_url}/api/v1/warehouses/1")
+    response = requests.get(f"{base_url}/api/v2/warehouses/1")
 
     assert response.status_code == 401
 
@@ -393,7 +393,7 @@ def test_get_warehouse_locations_belong_to_requested_warehouse(
     for location in locations:
         assert location["warehouse_id"] == existing["id"]
         direct = requests.get(
-            f"{base_url}/api/v1/locations/{location['id']}",
+            f"{base_url}/api/v2/locations/{location['id']}",
             headers=location_headers,
         )
         assert direct.status_code == 200
@@ -689,7 +689,7 @@ def test_post_warehouse_response_points_to_new_resource(
 
     assert response.status_code == 201
     assert response.headers["Location"] == (
-        f"/api/v1/warehouses/{response.json()['id']}"
+        f"/api/v2/warehouses/{response.json()['id']}"
     )
 
 
@@ -794,7 +794,7 @@ def test_put_warehouse_malformed_id_returns_400(base_url, user_headers):
 
 def test_put_warehouse_requires_authentication(base_url):
     response = requests.put(
-        f"{base_url}/api/v1/warehouses/1", json={"name": "No Auth Warehouse"}
+        f"{base_url}/api/v2/warehouses/1", json={"name": "No Auth Warehouse"}
     )
 
     assert response.status_code == 401
@@ -806,7 +806,7 @@ def test_put_warehouse_insufficient_permissions_returns_403(
     headers = _get_headers(user_headers, method="put", allowed=False)
 
     response = requests.put(
-        f"{base_url}/api/v1/warehouses/1",
+        f"{base_url}/api/v2/warehouses/1",
         headers=headers,
         json={"name": "Forbidden Warehouse"},
     )

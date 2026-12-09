@@ -60,7 +60,7 @@ flowchart TD
 
 ## What happens in one request
 
-This is `DELETE /api/v1/item_groups/{id}`. Every route follows the same steps.
+This is `DELETE /api/v2/item_groups/{id}`. Every route follows the same steps.
 
 ```mermaid
 sequenceDiagram
@@ -71,7 +71,7 @@ sequenceDiagram
     participant K as common.py
     participant S as DB session
 
-    C->>A: DELETE /api/v1/item_groups/5
+    C->>A: DELETE /api/v2/item_groups/5
     alt API key missing or not allowed
         A-->>C: 401 or 403
     end

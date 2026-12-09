@@ -38,7 +38,7 @@ from schemas import Supplier
 
 # region Shared helpers
 def _url(base_url, path=""):
-    return f"{base_url}/api/v1/suppliers{path}"
+    return f"{base_url}/api/v2/suppliers{path}"
 
 
 def _get_headers(user_headers, method="get", allowed=True):
@@ -105,7 +105,7 @@ def created_supplier(base_url, user_headers, cleanup_suppliers):
 def supplier_item(base_url, user_headers, created_supplier):
     """An item that references `created_supplier`. It is deleted first."""
     response = requests.post(
-        f"{base_url}/api/v1/items",
+        f"{base_url}/api/v2/items",
         headers=user_headers(resource="items", method="post", allowed=True),
         json={
             "code": f"ITM-{uuid.uuid4().hex}",
@@ -120,7 +120,7 @@ def supplier_item(base_url, user_headers, created_supplier):
     yield item
 
     requests.delete(
-        f"{base_url}/api/v1/items/{item['id']}",
+        f"{base_url}/api/v2/items/{item['id']}",
         headers=user_headers(resource="items", method="delete", allowed=True),
     )
 
@@ -477,7 +477,7 @@ def test_get_supplier_items_are_consistent_with_items_endpoint(
     for item in items:
         assert item["supplier_id"] == existing["id"]
         direct = requests.get(
-            f"{base_url}/api/v1/items/{item['id']}", headers=item_headers
+            f"{base_url}/api/v2/items/{item['id']}", headers=item_headers
         )
         assert direct.status_code == 200
         assert direct.json() == item
@@ -581,7 +581,7 @@ def test_post_supplier_response_points_to_new_resource(
     assert response.status_code == 201
     assert (
         response.headers["Location"]
-        == f"/api/v1/suppliers/{response.json()['id']}"
+        == f"/api/v2/suppliers/{response.json()['id']}"
     )
 
 

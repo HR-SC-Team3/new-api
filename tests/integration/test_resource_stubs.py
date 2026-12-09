@@ -25,7 +25,7 @@ CRUD_operations = (
 def test_resource_crud_stubs_return_501(
     user_headers, resource, method, suffix, needs_body
 ):
-    path = f"/api/v1/{resource}{suffix}"
+    path = f"/api/v2/{resource}{suffix}"
     headers = user_headers(resource=resource, method=method.lower())
 
     kwargs = {"json": {}} if needs_body else {}
@@ -48,25 +48,25 @@ def test_inventory_collection_endpoints_are_implemented(
     kwargs["headers"] = user_headers(
         resource="inventories", method=method.lower()
     )
-    response = client.request(method, "/api/v1/inventories", **kwargs)
+    response = client.request(method, "/api/v2/inventories", **kwargs)
     assert response.status_code == expected_status
 
 
 @pytest.mark.parametrize("method", ["GET", "PUT", "DELETE"])
 def test_inventory_by_id_returns_404(user_headers, method):
     headers = user_headers(resource="inventories", method=method.lower())
-    response = client.request(method, "/api/v1/inventories/1", headers=headers)
+    response = client.request(method, "/api/v2/inventories/1", headers=headers)
     assert response.status_code == 404
 
 
 NESTED_STUBS = (
-    ("GET", "/api/v1/item_types/1/items", None),
-    ("GET", "/api/v1/shipments/1/orders", None),
-    ("PUT", "/api/v1/shipments/1/orders", []),
-    ("GET", "/api/v1/shipments/1/items", None),
-    ("PUT", "/api/v1/shipments/1/items", []),
-    ("GET", "/api/v1/transfers/1/items", None),
-    ("PUT", "/api/v1/transfers/1/commit", None),
+    ("GET", "/api/v2/item_types/1/items", None),
+    ("GET", "/api/v2/shipments/1/orders", None),
+    ("PUT", "/api/v2/shipments/1/orders", []),
+    ("GET", "/api/v2/shipments/1/items", None),
+    ("PUT", "/api/v2/shipments/1/items", []),
+    ("GET", "/api/v2/transfers/1/items", None),
+    ("PUT", "/api/v2/transfers/1/commit", None),
 )
 
 
