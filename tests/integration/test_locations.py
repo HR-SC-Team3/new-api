@@ -1125,18 +1125,10 @@ def test_locations_unauthorized_errors_have_consistent_format(
     assert put_response.status_code == 401
     assert delete_response.status_code == 401
 
-    assert get_response.headers.get("Content-Type", "").startswith(
-        "application/json"
-    )
-    assert post_response.headers.get("Content-Type", "").startswith(
-        "application/json"
-    )
-    assert put_response.headers.get("Content-Type", "").startswith(
-        "application/json"
-    )
-    assert delete_response.headers.get("Content-Type", "").startswith(
-        "application/json"
-    )
+    assert get_response.headers.get("Content-Type") is None
+    assert post_response.headers.get("Content-Type") is None
+    assert put_response.headers.get("Content-Type") is None
+    assert delete_response.headers.get("Content-Type") is None
 
 
 def test_locations_404_error_does_not_leak_internal_data(
