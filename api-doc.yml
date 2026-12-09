@@ -1367,14 +1367,27 @@ paths:
                 content:
                     application/json:
                         schema:
-                            $ref: "#/components/schemas/ClientInput"
+                            $ref: "#/components/schemas/ClientCreate"
             responses:
                 "201":
                     description: Created
+                    headers:
+                        Location:
+                            schema:
+                                type: string
+                            description: Path of the new client, /api/v1/clients/{id}.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Client"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
     /clients/{id}:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -1393,10 +1406,15 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
         put:
             tags:
                 - clients
             summary: Replace a client
+            description: The id in the body must match the id in the path.
             requestBody:
                 required: true
                 content:
@@ -1406,10 +1424,22 @@ paths:
             responses:
                 "200":
                     description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: "#/components/schemas/Client"
                 "401":
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "415":
+                    $ref: "#/components/responses/UnsupportedMediaType"
+                "422":
+                    $ref: "#/components/responses/ValidationError"
         delete:
             tags:
                 - clients
@@ -1421,6 +1451,12 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
+                "409":
+                    $ref: "#/components/responses/Conflict"
     /clients/{id}/orders:
         parameters:
             - $ref: "#/components/parameters/IdPathParam"
@@ -1442,6 +1478,10 @@ paths:
                     $ref: "#/components/responses/Unauthorized"
                 "403":
                     $ref: "#/components/responses/Forbidden"
+                "400":
+                    $ref: "#/components/responses/BadRequest"
+                "404":
+                    $ref: "#/components/responses/NotFound"
     /shipments:
         get:
             tags:
@@ -2270,6 +2310,50 @@ components:
                 updated_at:
                     type: string
                     format: date-time
+            required:
+                - id
+                - name
+                - address
+                - city
+                - zip_code
+                - province
+                - country
+                - contact_name
+                - contact_phone
+                - contact_email
+        ClientCreate:
+            type: object
+            description: Any id supplied in the body is ignored; the server generates it.
+            properties:
+                name:
+                    type: string
+                address:
+                    type: string
+                city:
+                    type: string
+                zip_code:
+                    type: string
+                province:
+                    type: string
+                country:
+                    type: string
+                contact_name:
+                    type: string
+                contact_phone:
+                    type: string
+                contact_email:
+                    type: string
+                    format: email
+            required:
+                - name
+                - address
+                - city
+                - zip_code
+                - province
+                - country
+                - contact_name
+                - contact_phone
+                - contact_email
         ClientInput:
             type: object
             properties:
@@ -2297,6 +2381,14 @@ components:
             required:
                 - id
                 - name
+                - address
+                - city
+                - zip_code
+                - province
+                - country
+                - contact_name
+                - contact_phone
+                - contact_email
         OrderLineItem:
             type: object
             properties:

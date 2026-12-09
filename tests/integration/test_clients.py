@@ -40,6 +40,17 @@ def _client_payload(client_id=999999):
     }
 
 
+def _create_client(base_url, user_headers):
+    response = requests.post(
+        f"{base_url}/api/v1/clients",
+        headers=_get_headers(user_headers, method="post"),
+        json=_client_payload(),
+    )
+
+    assert response.status_code == 201
+    return response.json()
+
+
 # endregion
 
 
@@ -216,7 +227,7 @@ def test_post_client_returns_201(base_url, user_headers, preserve_data_files):
     assert response.status_code == 201
 
 
-def test_post_client_returns_created_client(
+def test_post_client_id_is_generated(
     base_url, user_headers, preserve_data_files
 ):
     preserve_data_files("client.json")
@@ -231,7 +242,8 @@ def test_post_client_returns_created_client(
 
     body = response.json()
 
-    assert body["id"] == 999999
+    assert response.headers["Location"] == f"/api/v1/clients/{body['id']}"
+    assert body["id"] != 999999
 
 
 def test_post_client_is_saved(base_url, user_headers, preserve_data_files):
@@ -247,15 +259,17 @@ def test_post_client_is_saved(base_url, user_headers, preserve_data_files):
 
     assert response.status_code == 201
 
+    client_id = response.json()["id"]
     get_response = requests.get(
-        f"{base_url}/api/v1/clients/999998", headers=_get_headers(user_headers)
+        f"{base_url}/api/v1/clients/{client_id}",
+        headers=_get_headers(user_headers),
     )
 
     assert get_response.status_code == 200
 
     body = get_response.json()
 
-    assert body["id"] == 999998
+    assert body["id"] == client_id
 
 
 def test_post_client_adds_timestamps(
@@ -273,8 +287,10 @@ def test_post_client_adds_timestamps(
 
     assert response.status_code == 201
 
+    client_id = response.json()["id"]
     get_response = requests.get(
-        f"{base_url}/api/v1/clients/999997", headers=_get_headers(user_headers)
+        f"{base_url}/api/v1/clients/{client_id}",
+        headers=_get_headers(user_headers),
     )
 
     assert get_response.status_code == 200
@@ -325,7 +341,7 @@ def test_post_client_invalid_field_type_returns_400(
     headers = _get_headers(user_headers, method="post")
 
     payload = _client_payload(999995)
-    payload["id"] = "not-an-integer"
+    payload["name"] = 12345
 
     response = requests.post(
         f"{base_url}/api/v1/clients", headers=headers, json=payload
@@ -473,7 +489,7 @@ def test_delete_client_returns_200(
 ):
     preserve_data_files("client.json")
 
-    client = _first_client(base_url, user_headers)
+    client = _create_client(base_url, user_headers)
 
     headers = _get_headers(user_headers, method="delete")
 
@@ -489,7 +505,7 @@ def test_delete_client_removes_client(
 ):
     preserve_data_files("client.json")
 
-    client = _first_client(base_url, user_headers)
+    client = _create_client(base_url, user_headers)
 
     headers = _get_headers(user_headers, method="delete")
 

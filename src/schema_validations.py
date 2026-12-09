@@ -205,6 +205,7 @@ class Shipment(BaseModel):
 
 
 class Client(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     created_at: datetime | None = None
     updated_at: datetime | None = None
     id: PositiveInt
@@ -217,6 +218,23 @@ class Client(BaseModel):
     contact_name: str
     contact_phone: str
     contact_email: str
+
+
+class ClientCreate(BaseModel):
+    # No id: the server generates it, and an id from the client is ignored.
+    name: str
+    address: str
+    city: str
+    zip_code: str
+    province: str
+    country: str
+    contact_name: str
+    contact_phone: str
+    contact_email: str
+
+
+class ClientInput(ClientCreate):
+    id: PositiveInt32
 
 
 class ItemType(BaseModel):
