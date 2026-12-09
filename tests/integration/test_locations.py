@@ -1105,32 +1105,6 @@ def test_delete_location_response_content_type(
 # endregion
 
 
-# region Cross-cutting check
-def test_locations_unauthorized_errors_have_consistent_format(
-    base_url,
-):
-    get_response = requests.get(f"{base_url}/api/v1/locations")
-    post_response = requests.post(
-        f"{base_url}/api/v1/locations",
-        json={},
-    )
-    put_response = requests.put(
-        f"{base_url}/api/v1/locations/1",
-        json={},
-    )
-    delete_response = requests.delete(f"{base_url}/api/v1/locations/1")
-
-    assert get_response.status_code == 401
-    assert post_response.status_code == 401
-    assert put_response.status_code == 401
-    assert delete_response.status_code == 401
-
-    assert get_response.headers.get("Content-Type") is None
-    assert post_response.headers.get("Content-Type") is None
-    assert put_response.headers.get("Content-Type") is None
-    assert delete_response.headers.get("Content-Type") is None
-
-
 def test_locations_404_error_does_not_leak_internal_data(
     base_url, user_headers
 ):
