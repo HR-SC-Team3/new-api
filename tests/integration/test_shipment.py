@@ -111,7 +111,11 @@ def test_get_shipment_response_matches_documented_schema(
 
 @pytest.mark.xfail(
     strict=True,
-    reason="It is exceeding the 0.5s and does 2.74s instead but since its the old api and we will rebuild it later its noted that its slower then it should be",
+    reason=(
+        "It is exceeding the 0.5s and does 2.74s instead but since its the "
+        "old api and we will rebuild it later its noted that its slower "
+        "then it should be"
+    ),
 )
 def test_get_shipments_response_time_is_reasonable(base_url, user_headers):
     headers = _get_headers(user_headers)
@@ -159,7 +163,10 @@ def test_get_shipments_error_does_not_leak_internal_data(
 
 @pytest.mark.xfail(
     strict=True,
-    reason="Query parameters are ignored by GET /shipments, so this is not honoured",
+    reason=(
+        "Query parameters are ignored by GET /shipments, "
+        "so this is not honoured"
+    ),
 )
 def test_get_shipment_support_pagination(base_url, user_headers):
     headers = _get_headers(user_headers, method="get", allowed=True)
@@ -177,7 +184,10 @@ def test_get_shipment_support_pagination(base_url, user_headers):
 
 @pytest.mark.xfail(
     strict=True,
-    reason="Query parameters are ignored by GET /shipments, so this is not honoured",
+    reason=(
+        "Query parameters are ignored by GET /shipments, "
+        "so this is not honoured"
+    ),
 )
 @pytest.mark.parametrize(
     "filter_type",
@@ -203,7 +213,10 @@ def test_get_shipment_support_filtering(
 
 @pytest.mark.xfail(
     strict=True,
-    reason="Query parameters are ignored by GET /shipments, so this is not honoured",
+    reason=(
+        "Query parameters are ignored by GET /shipments, "
+        "so this is not honoured"
+    ),
 )
 def test_get_shipments_supports_sorting(base_url, user_headers):
     response = _get_shipments(
@@ -220,7 +233,10 @@ def test_get_shipments_supports_sorting(base_url, user_headers):
 
 @pytest.mark.xfail(
     strict=True,
-    reason="Query parameters are ignored by GET /shipments, so filtering is not honoured",
+    reason=(
+        "Query parameters are ignored by GET /shipments, "
+        "so filtering is not honoured"
+    ),
 )
 def test_get_shipments_empty_result_returns_200_empty_array(
     base_url, user_headers
@@ -483,7 +499,9 @@ def test_post_shipment_rejects_duplicate_id_without_overwriting_existing(
 
 @pytest.mark.xfail(
     strict=True,
-    reason="POST accepts an duplicate references with 201 instead of rejecting it",
+    reason=(
+        "POST accepts an duplicate references with 201 instead of rejecting it"
+    ),
 )
 def test_post_shipment_duplicate_reference_is_handled(
     base_url, user_headers, preserve_data_files

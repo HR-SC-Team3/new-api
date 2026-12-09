@@ -26,7 +26,10 @@ def _load_user_from_db(api_key: str) -> dict | None:
 
 
 def find_user(api_key: str) -> dict | None:
-    """Redis first, then PostgreSQL (the source of truth). Fill the cache on a miss."""
+    """Redis first, then PostgreSQL (the source of truth).
+
+    Fill the cache on a miss.
+    """
     user = cache.get_cached_user(api_key)
     if user is not None:
         return user
