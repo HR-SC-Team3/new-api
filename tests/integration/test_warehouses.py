@@ -87,9 +87,7 @@ def created_warehouse(base_url, user_headers, cleanup_warehouses):
 
 @pytest.fixture
 def warehouse_location(base_url, user_headers, created_warehouse):
-    headers = user_headers(
-        resource="locations", method="post", allowed=True
-    )
+    headers = user_headers(resource="locations", method="post", allowed=True)
     delete_headers = user_headers(
         resource="locations", method="delete", allowed=True
     )
