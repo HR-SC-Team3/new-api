@@ -480,6 +480,7 @@ def test_post_transfer_valid_payload_returns_201(
 def test_post_transfer_returns_created_resource(
     base_url, user_headers, new_transfer
 ):
+    """#26: the server ignores the client id and generates its own."""
     headers = _get_headers(user_headers, method="post")
     existing = new_transfer()
     payload = {
@@ -685,6 +686,7 @@ def test_post_transfer_wrong_content_type_is_rejected(base_url, user_headers):
 
 
 def test_post_transfer_malformed_json_body_returns_400(base_url, user_headers):
+    """v1 ticket old-api#108: a malformed body is a client error."""
     headers = {
         **_get_headers(user_headers, method="post"),
         "Content-Type": "application/json",
