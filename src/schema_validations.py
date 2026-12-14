@@ -233,6 +233,21 @@ class Shipment(BaseModel):
     items: list[ItemAmount] | None = None
 
 
+class ShipmentCreate(BaseModel):
+    order_id: PositiveInt32
+    reference: str
+    shipment_date: datetime
+    shipment_type: str
+    shipment_status: str
+    carrier_name: str
+    shipping_method: str
+    payment_type: str
+
+
+class ShipmentInput(ShipmentCreate):
+    id: PositiveInt32
+
+
 class Client(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     created_at: datetime | None = None
