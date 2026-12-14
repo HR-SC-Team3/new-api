@@ -14,6 +14,9 @@ import pytest
 import requests
 from schemas import ItemAmount, Transfer
 
+from db import get_session_factory
+from models import Transfer as TransferModel
+
 
 # region Shared helpers
 def _url(base_url, path=""):
@@ -46,10 +49,20 @@ def _create(base_url, user_headers, resource, payload):
     return response.json()
 
 
+def _delete_transfers_at(location_ids):
+    """Remove test transfers, also processed ones that the API keeps."""
+    with get_session_factory()() as session:
+        session.query(TransferModel).filter(
+            TransferModel.from_location_id.in_(location_ids)
+        ).delete(synchronize_session=False)
+        session.commit()
+
+
 @pytest.fixture
 def new_transfer(base_url, user_headers):
     """Factory for a scheduled transfer with its own locations and stock."""
     created = []
+    locations_made = []
 
     def _make(stock=10, amount=4):
         tag = uuid.uuid4().hex
@@ -76,6 +89,7 @@ def new_transfer(base_url, user_headers):
             )
             created.append(f"locations/{location['id']}")
             locations.append(location["id"])
+            locations_made.append(location["id"])
 
         item = _create(base_url, user_headers, "items", {"code": f"IT-{tag}"})
         created.append(f"items/{item['id']}")
@@ -110,16 +124,18 @@ def new_transfer(base_url, user_headers):
                 "items": [{"item_id": item["id"], "amount": amount}],
             },
         )
-        created.append(f"transfers/{transfer['id']}")
         return transfer
 
     yield _make
 
+    _delete_transfers_at(locations_made)
     for path in reversed(created):
-        requests.delete(
+        response = requests.delete(
             f"{base_url}/api/v2/{path}",
             headers=user_headers(resource=path.split("/")[0], method="delete"),
         )
+        # 404: the test made no such row, such as a destination inventory.
+        assert response.status_code in (200, 404), response.text
 
 
 def _on_hand(base_url, user_headers, item_id, location_id):
@@ -442,16 +458,18 @@ def test_get_transfer_by_malformed_id_error_leaks_no_internal_details(
 # region POST /transfers
 
 
-def test_post_transfer_valid_payload_returns_201(base_url, user_headers):
+def test_post_transfer_valid_payload_returns_201(
+    base_url, user_headers, new_transfer
+):
     headers = _get_headers(user_headers, method="post")
-    existing = _first_transfer(base_url, user_headers)
+    existing = new_transfer()
     payload = {
         "id": 555555,
         "reference": "TRF-TEST-1",
-        "from_location_id": 369,
-        "to_location_id": 320,
+        "from_location_id": existing["from_location_id"],
+        "to_location_id": existing["to_location_id"],
         "transfer_status": existing["transfer_status"],
-        "items": [{"item_id": 190, "amount": 5}],
+        "items": [{"item_id": existing["items"][0]["item_id"], "amount": 5}],
     }
 
     response = requests.post(_url(base_url), headers=headers, json=payload)
@@ -459,16 +477,18 @@ def test_post_transfer_valid_payload_returns_201(base_url, user_headers):
     assert response.status_code == 201
 
 
-def test_post_transfer_returns_created_resource(base_url, user_headers):
+def test_post_transfer_returns_created_resource(
+    base_url, user_headers, new_transfer
+):
     headers = _get_headers(user_headers, method="post")
-    existing = _first_transfer(base_url, user_headers)
+    existing = new_transfer()
     payload = {
         "id": 555556,
         "reference": "TRF-TEST-2",
-        "from_location_id": 369,
-        "to_location_id": 320,
+        "from_location_id": existing["from_location_id"],
+        "to_location_id": existing["to_location_id"],
         "transfer_status": existing["transfer_status"],
-        "items": [{"item_id": 190, "amount": 5}],
+        "items": [{"item_id": existing["items"][0]["item_id"], "amount": 5}],
     }
 
     response = requests.post(_url(base_url), headers=headers, json=payload)
@@ -481,9 +501,11 @@ def test_post_transfer_returns_created_resource(base_url, user_headers):
         assert body[key] == value
 
 
-def test_post_transfer_response_points_to_new_resource(base_url, user_headers):
+def test_post_transfer_response_points_to_new_resource(
+    base_url, user_headers, new_transfer
+):
     headers = _get_headers(user_headers, method="post")
-    existing = _first_transfer(base_url, user_headers)
+    existing = new_transfer()
 
     response = requests.post(
         _url(base_url),
@@ -491,10 +513,12 @@ def test_post_transfer_response_points_to_new_resource(base_url, user_headers):
         json={
             "id": 555557,
             "reference": "TRF-LOCATE",
-            "from_location_id": 369,
-            "to_location_id": 320,
+            "from_location_id": existing["from_location_id"],
+            "to_location_id": existing["to_location_id"],
             "transfer_status": existing["transfer_status"],
-            "items": [{"item_id": 190, "amount": 5}],
+            "items": [
+                {"item_id": existing["items"][0]["item_id"], "amount": 5}
+            ],
         },
     )
 
@@ -513,24 +537,26 @@ def test_post_transfer_missing_required_fields_returns_400(
 
 
 def test_post_transfer_missing_id_gets_generated_id_and_collection_stays_readable(  # noqa: E501
-    base_url, user_headers
+    base_url, user_headers, new_transfer
 ):
     """
     An empty POST body is accepted (201) and the API generates an `id`, so
     the stored row is never id-less and GET /transfers keeps working.
     """
     headers = _get_headers(user_headers, method="post")
-    existing = _first_transfer(base_url, user_headers)
+    existing = new_transfer()
 
     post_response = requests.post(
         _url(base_url),
         headers=headers,
         json={
             "reference": "TRF-GENERATED-ID",
-            "from_location_id": 369,
-            "to_location_id": 320,
+            "from_location_id": existing["from_location_id"],
+            "to_location_id": existing["to_location_id"],
             "transfer_status": existing["transfer_status"],
-            "items": [{"item_id": 190, "amount": 5}],
+            "items": [
+                {"item_id": existing["items"][0]["item_id"], "amount": 5}
+            ],
         },
     )
     assert post_response.status_code == 201
@@ -554,9 +580,11 @@ def test_post_transfer_invalid_field_type_is_rejected(base_url, user_headers):
     assert response.status_code in (400, 422)
 
 
-def test_post_transfer_existing_id_is_ignored(base_url, user_headers):
+def test_post_transfer_existing_id_is_ignored(
+    base_url, user_headers, new_transfer
+):
     """#26: the server generates the id, so a used id is not a conflict."""
-    existing = _first_transfer(base_url, user_headers)
+    existing = new_transfer()
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
@@ -572,16 +600,18 @@ def test_post_transfer_existing_id_is_ignored(base_url, user_headers):
     assert response.json()["id"] != existing["id"]
 
 
-def test_post_transfer_is_immediately_retrievable(base_url, user_headers):
+def test_post_transfer_is_immediately_retrievable(
+    base_url, user_headers, new_transfer
+):
     headers = _get_headers(user_headers, method="post")
-    existing = _first_transfer(base_url, user_headers)
+    existing = new_transfer()
     payload = {
         "id": 555558,
         "reference": "TRF-TEST-1",
-        "from_location_id": 369,
-        "to_location_id": 320,
+        "from_location_id": existing["from_location_id"],
+        "to_location_id": existing["to_location_id"],
         "transfer_status": existing["transfer_status"],
-        "items": [{"item_id": 190, "amount": 5}],
+        "items": [{"item_id": existing["items"][0]["item_id"], "amount": 5}],
     }
 
     create_response = requests.post(
@@ -715,11 +745,12 @@ def test_put_transfer_update_is_persisted(
 ):
     existing = new_transfer()
     headers = _get_headers(user_headers, method="put")
+    items = [{"item_id": existing["items"][0]["item_id"], "amount": 42}]
 
     updated = {
         **existing,
         "reference": "TRF-PERSISTED",
-        "items": [{"item_id": 190, "amount": 42}],
+        "items": items,
     }
     put_response = requests.put(
         _url(base_url, f"/{existing['id']}"), headers=headers, json=updated
@@ -731,7 +762,7 @@ def test_put_transfer_update_is_persisted(
         _url(base_url, f"/{existing['id']}"), headers=get_headers
     )
     assert get_response.json()["reference"] == "TRF-PERSISTED"
-    assert get_response.json()["items"] == [{"item_id": 190, "amount": 42}]
+    assert get_response.json()["items"] == items
 
 
 def test_put_transfer_nonexistent_id_returns_404(

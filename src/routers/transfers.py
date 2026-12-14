@@ -106,13 +106,20 @@ def move_stock(session, transfer: TransferModel) -> None:
             )
 
         target = rows.get((item_id, transfer.to_location_id))
-        if target and (target.quantity_on_hand or 0) + amount > MAX_INT32:
+        # Equal locations share one row, so its stock does not grow.
+        if (
+            target
+            and target is not source
+            and (target.quantity_on_hand or 0) + amount > MAX_INT32
+        ):
             raise HTTPException(
                 status_code=409,
                 detail=f"Too much stock for item {item_id}",
             )
 
-    for item_id, amount in amounts.items():
+    # New destination rows are inserted in item order. Two commits then take
+    # the same key order and cannot deadlock.
+    for item_id, amount in sorted(amounts.items()):
         rows[item_id, transfer.from_location_id].quantity_on_hand -= amount
 
         target = rows.get((item_id, transfer.to_location_id))
