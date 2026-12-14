@@ -2,45 +2,13 @@
 /transfers endpoint tests: GET (collection), GET /{id}, POST, PUT /{id},
 DELETE /{id}, GET /{id}/items, PUT /{id}/commit.
 
-These tests exercise the checklist for "As a developer I want to know what
-each endpoint does" (sub-issues: GET /transfers, POST /transfers,
-GET /transfers/{id}, PUT /transfers/{id}, DELETE /transfers/{id},
-GET /transfers/{id}/items, PUT /transfers/{id}/commit). Several tests are
-written against the *documented*/expected behavior and are marked
-`xfail(strict=True)` where the live server currently does something else.
-This pins the actual, observed behavior so it shows up clearly in test
-output and turns into a loud XPASS failure the moment someone "fixes" it,
-prompting an update to these notes rather than a silent behavior change.
-
-The file is split into `# region` blocks below, one per endpoint, plus a
-shared-helpers region at the top, collapse/expand them in an editor that
-supports region folding to jump straight to one endpoint's tests.
-
-Root cause notes shared across the whole resource:
-
-* `transfer_id = int(paths[1])` (GET/PUT/DELETE by id, and the nested
-  `/items` and `/commit` routes) is never guarded, so a non-numeric id
-  raises an uncaught `ValueError` caught only by the generic
-  `except Exception: send_response(500)` wrapper in each verb's handler.
-  Actual: 500. Expected: 400.
-* `Transfers.get_transfer()`/`get_transfers()` return `None`/the raw list
-  as-is with no existence check, and `main.py` serializes that straight
-  back with a 200. A single-resource GET for an unknown id is therefore
-  200 with body `null` instead of 404.
-* `Transfers.add_transfer()` performs no validation whatsoever. Critically,
-  it does not require an `id` field: a payload without one is appended to
-  the in-memory collection and written to disk via `save()` *before* the
-  handler crashes trying to log the new transfer's id for a notification,
-  so the client sees a 500 (looking like a clean failure) while the
-  id-less row is actually persisted. `Transfers.get_transfers()`
-  unconditionally indexes `x["id"]` while iterating the whole collection,
-  so that single leftover row turns *every* GET /transfers request into a
-  500 until the row is removed. One malformed POST can take down the whole
-  collection endpoint's read path.
+Read tests use the seeded transfers. Tests that change or commit a transfer
+create their own with the `new_transfer` fixture.
 """
 
 import json
 import time
+import uuid
 
 import pytest
 import requests
@@ -66,6 +34,107 @@ def _first_transfer(base_url, user_headers, status=None):
             f"expected at least one fixture transfer with status={status!r}"
         )
     return body[0]
+
+
+def _create(base_url, user_headers, resource, payload):
+    response = requests.post(
+        f"{base_url}/api/v2/{resource}",
+        headers=user_headers(resource=resource, method="post"),
+        json=payload,
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+@pytest.fixture
+def new_transfer(base_url, user_headers):
+    """Factory for a scheduled transfer with its own locations and stock."""
+    created = []
+
+    def _make(stock=10, amount=4):
+        tag = uuid.uuid4().hex
+        warehouse = _create(
+            base_url,
+            user_headers,
+            "warehouses",
+            {"code": f"WH-{tag}", "name": "Transfer test"},
+        )
+        created.append(f"warehouses/{warehouse['id']}")
+
+        locations = []
+        for side in ("from", "to"):
+            location = _create(
+                base_url,
+                user_headers,
+                "locations",
+                {
+                    "id": uuid.uuid4().int % 1_000_000_000 + 1_000_000_000,
+                    "warehouse_id": warehouse["id"],
+                    "code": f"{side}-{tag}",
+                    "name": side,
+                },
+            )
+            created.append(f"locations/{location['id']}")
+            locations.append(location["id"])
+
+        item = _create(base_url, user_headers, "items", {"code": f"IT-{tag}"})
+        created.append(f"items/{item['id']}")
+
+        if stock is not None:
+            _create(
+                base_url,
+                user_headers,
+                "inventories",
+                {
+                    "item_id": item["id"],
+                    "location_id": locations[0],
+                    "quantity_on_hand": stock,
+                    "quantity_expected": 0,
+                    "quantity_ordered": 0,
+                    "quantity_allocated": 0,
+                },
+            )
+            created.append(f"inventories/{item['id']}/{locations[0]}")
+
+        # A commit creates this row.
+        created.append(f"inventories/{item['id']}/{locations[1]}")
+
+        transfer = _create(
+            base_url,
+            user_headers,
+            "transfers",
+            {
+                "reference": f"TRF-{tag}",
+                "from_location_id": locations[0],
+                "to_location_id": locations[1],
+                "items": [{"item_id": item["id"], "amount": amount}],
+            },
+        )
+        created.append(f"transfers/{transfer['id']}")
+        return transfer
+
+    yield _make
+
+    for path in reversed(created):
+        requests.delete(
+            f"{base_url}/api/v2/{path}",
+            headers=user_headers(resource=path.split("/")[0], method="delete"),
+        )
+
+
+def _on_hand(base_url, user_headers, item_id, location_id):
+    response = requests.get(
+        f"{base_url}/api/v2/items/{item_id}/inventory",
+        headers=user_headers(resource="items", method="get"),
+    )
+    return next(
+        (
+            row["quantity_on_hand"]
+            for row in response.json()
+            if row["location_id"] == location_id
+        ),
+        None,
+    )
 
 
 # endregion
@@ -373,10 +442,7 @@ def test_get_transfer_by_malformed_id_error_leaks_no_internal_details(
 # region POST /transfers
 
 
-def test_post_transfer_valid_payload_returns_201(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("transfer.json", "transfer_item.json")
+def test_post_transfer_valid_payload_returns_201(base_url, user_headers):
     headers = _get_headers(user_headers, method="post")
     existing = _first_transfer(base_url, user_headers)
     payload = {
@@ -393,10 +459,7 @@ def test_post_transfer_valid_payload_returns_201(
     assert response.status_code == 201
 
 
-def test_post_transfer_returns_created_resource(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("transfer.json", "transfer_item.json")
+def test_post_transfer_returns_created_resource(base_url, user_headers):
     headers = _get_headers(user_headers, method="post")
     existing = _first_transfer(base_url, user_headers)
     payload = {
@@ -413,14 +476,12 @@ def test_post_transfer_returns_created_resource(
     assert response.status_code == 201
     body = response.json()
     Transfer.model_validate(body)
+    assert body["id"] != payload.pop("id")
     for key, value in payload.items():
         assert body[key] == value
 
 
-def test_post_transfer_response_points_to_new_resource(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("transfer.json", "transfer_item.json")
+def test_post_transfer_response_points_to_new_resource(base_url, user_headers):
     headers = _get_headers(user_headers, method="post")
     existing = _first_transfer(base_url, user_headers)
 
@@ -442,9 +503,8 @@ def test_post_transfer_response_points_to_new_resource(
 
 
 def test_post_transfer_missing_required_fields_returns_400(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers
 ):
-    preserve_data_files("transfer.json", "transfer_item.json")
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(_url(base_url), headers=headers, json={})
@@ -453,13 +513,12 @@ def test_post_transfer_missing_required_fields_returns_400(
 
 
 def test_post_transfer_missing_id_gets_generated_id_and_collection_stays_readable(  # noqa: E501
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers
 ):
     """
     An empty POST body is accepted (201) and the API generates an `id`, so
     the stored row is never id-less and GET /transfers keeps working.
     """
-    preserve_data_files("transfer.json", "transfer_item.json")
     headers = _get_headers(user_headers, method="post")
     existing = _first_transfer(base_url, user_headers)
 
@@ -483,10 +542,7 @@ def test_post_transfer_missing_id_gets_generated_id_and_collection_stays_readabl
     assert collection_response.status_code == 200
 
 
-def test_post_transfer_invalid_field_type_is_rejected(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("transfer.json", "transfer_item.json")
+def test_post_transfer_invalid_field_type_is_rejected(base_url, user_headers):
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
@@ -498,10 +554,8 @@ def test_post_transfer_invalid_field_type_is_rejected(
     assert response.status_code in (400, 422)
 
 
-def test_post_transfer_duplicate_id_returns_conflict(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("transfer.json", "transfer_item.json")
+def test_post_transfer_existing_id_is_ignored(base_url, user_headers):
+    """#26: the server generates the id, so a used id is not a conflict."""
     existing = _first_transfer(base_url, user_headers)
     headers = _get_headers(user_headers, method="post")
 
@@ -514,13 +568,11 @@ def test_post_transfer_duplicate_id_returns_conflict(
         },
     )
 
-    assert response.status_code == 422
+    assert response.status_code == 201
+    assert response.json()["id"] != existing["id"]
 
 
-def test_post_transfer_is_immediately_retrievable(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("transfer.json", "transfer_item.json")
+def test_post_transfer_is_immediately_retrievable(base_url, user_headers):
     headers = _get_headers(user_headers, method="post")
     existing = _first_transfer(base_url, user_headers)
     payload = {
@@ -538,7 +590,10 @@ def test_post_transfer_is_immediately_retrievable(
     assert create_response.status_code == 201
 
     get_headers = _get_headers(user_headers)
-    get_response = requests.get(_url(base_url, "/555558"), headers=get_headers)
+    new_id = create_response.json()["id"]
+    get_response = requests.get(
+        _url(base_url, f"/{new_id}"), headers=get_headers
+    )
 
     assert get_response.status_code == 200
     assert get_response.json() is not None
@@ -546,10 +601,7 @@ def test_post_transfer_is_immediately_retrievable(
     assert get_response.json()["items"] == payload["items"]
 
 
-def test_post_transfer_invalid_foreign_key_is_rejected(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("transfer.json", "transfer_item.json")
+def test_post_transfer_invalid_foreign_key_is_rejected(base_url, user_headers):
     headers = _get_headers(user_headers, method="post")
 
     response = requests.post(
@@ -587,10 +639,7 @@ def test_post_transfer_insufficient_permissions_returns_403(
     assert response.status_code == 403
 
 
-def test_post_transfer_wrong_content_type_is_rejected(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("transfer.json", "transfer_item.json")
+def test_post_transfer_wrong_content_type_is_rejected(base_url, user_headers):
     headers = {
         **_get_headers(user_headers, method="post"),
         "Content-Type": "text/plain",
@@ -605,18 +654,7 @@ def test_post_transfer_wrong_content_type_is_rejected(
     assert response.status_code == 415
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "A malformed (non-JSON) body makes json.loads() raise, which is "
-        "caught only by the generic except Exception: send_response(500) "
-        "wrapper in do_POST. Actual: 500. Expected: 400/422."
-    ),
-)
-def test_post_transfer_malformed_json_body_returns_400(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("transfer.json", "transfer_item.json")
+def test_post_transfer_malformed_json_body_returns_400(base_url, user_headers):
     headers = {
         **_get_headers(user_headers, method="post"),
         "Content-Type": "application/json",
@@ -630,9 +668,8 @@ def test_post_transfer_malformed_json_body_returns_400(
 
 
 def test_post_transfer_malformed_json_body_leaks_no_internal_details(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers
 ):
-    preserve_data_files("transfer.json", "transfer_item.json")
     headers = {
         **_get_headers(user_headers, method="post"),
         "Content-Type": "application/json",
@@ -660,10 +697,9 @@ def test_post_transfer_malformed_json_body_leaks_no_internal_details(
 
 
 def test_put_transfer_valid_payload_returns_200(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, new_transfer
 ):
-    preserve_data_files("transfer.json", "transfer_item.json")
-    existing = _first_transfer(base_url, user_headers)
+    existing = new_transfer()
     headers = _get_headers(user_headers, method="put")
 
     updated = {**existing, "reference": "TRF-UPDATED"}
@@ -675,10 +711,9 @@ def test_put_transfer_valid_payload_returns_200(
 
 
 def test_put_transfer_update_is_persisted(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, new_transfer
 ):
-    preserve_data_files("transfer.json", "transfer_item.json")
-    existing = _first_transfer(base_url, user_headers)
+    existing = new_transfer()
     headers = _get_headers(user_headers, method="put")
 
     updated = {
@@ -700,12 +735,11 @@ def test_put_transfer_update_is_persisted(
 
 
 def test_put_transfer_nonexistent_id_returns_404(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, new_transfer
 ):
-    preserve_data_files("transfer.json", "transfer_item.json")
     headers = _get_headers(user_headers, method="put")
 
-    existing = _first_transfer(base_url, user_headers)
+    existing = new_transfer()
     missing_id = 999999
     payload = {**existing, "id": missing_id, "reference": "Ghost Transfer"}
 
@@ -717,10 +751,7 @@ def test_put_transfer_nonexistent_id_returns_404(
     assert response.status_code == 404
 
 
-def test_put_transfer_malformed_id_returns_400(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("transfer.json", "transfer_item.json")
+def test_put_transfer_malformed_id_returns_400(base_url, user_headers):
     headers = _get_headers(user_headers, method="put")
 
     response = requests.put(
@@ -732,10 +763,9 @@ def test_put_transfer_malformed_id_returns_400(
 
 
 def test_put_transfer_invalid_foreign_key_is_rejected(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, new_transfer
 ):
-    preserve_data_files("transfer.json", "transfer_item.json")
-    existing = _first_transfer(base_url, user_headers)
+    existing = new_transfer()
     headers = _get_headers(user_headers, method="put")
 
     response = requests.put(
@@ -779,10 +809,9 @@ def test_put_transfer_insufficient_permissions_returns_403(
 
 
 def test_delete_transfer_valid_id_returns_200(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, new_transfer
 ):
-    preserve_data_files("transfer.json", "transfer_item.json")
-    existing = _first_transfer(base_url, user_headers)
+    existing = new_transfer()
     headers = _get_headers(user_headers, method="delete")
 
     response = requests.delete(
@@ -793,14 +822,13 @@ def test_delete_transfer_valid_id_returns_200(
 
 
 def test_delete_transfer_resource_is_actually_gone(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, new_transfer
 ):
     """
     remove_transfer() does delete the row from the in-memory/on-disk
     collection, and GET-by-id returns 404 for the now-missing id.
     """
-    preserve_data_files("transfer.json", "transfer_item.json")
-    existing = _first_transfer(base_url, user_headers)
+    existing = new_transfer()
     delete_headers = _get_headers(user_headers, method="delete")
 
     delete_response = requests.delete(
@@ -816,10 +844,9 @@ def test_delete_transfer_resource_is_actually_gone(
 
 
 def test_delete_transfer_items_endpoint_returns_404_for_deleted_transfer(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, new_transfer
 ):
-    preserve_data_files("transfer.json", "transfer_item.json")
-    existing = _first_transfer(base_url, user_headers)
+    existing = new_transfer()
     assert existing["items"], "fixture transfer is expected to have items"
     delete_headers = _get_headers(user_headers, method="delete")
 
@@ -835,10 +862,7 @@ def test_delete_transfer_items_endpoint_returns_404_for_deleted_transfer(
     assert items_response.status_code == 404
 
 
-def test_delete_transfer_nonexistent_id_returns_404(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("transfer.json", "transfer_item.json")
+def test_delete_transfer_nonexistent_id_returns_404(base_url, user_headers):
     headers = _get_headers(user_headers, method="delete")
 
     response = requests.delete(_url(base_url, "/999999"), headers=headers)
@@ -846,10 +870,7 @@ def test_delete_transfer_nonexistent_id_returns_404(
     assert response.status_code == 404
 
 
-def test_delete_transfer_malformed_id_returns_400(
-    base_url, user_headers, preserve_data_files
-):
-    preserve_data_files("transfer.json", "transfer_item.json")
+def test_delete_transfer_malformed_id_returns_400(base_url, user_headers):
     headers = _get_headers(user_headers, method="delete")
 
     response = requests.delete(_url(base_url, "/not-an-id"), headers=headers)
@@ -858,10 +879,9 @@ def test_delete_transfer_malformed_id_returns_400(
 
 
 def test_delete_transfer_repeated_delete_returns_404_not_200(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, new_transfer
 ):
-    preserve_data_files("transfer.json", "transfer_item.json")
-    existing = _first_transfer(base_url, user_headers)
+    existing = new_transfer()
     headers = _get_headers(user_headers, method="delete")
 
     first = requests.delete(
@@ -983,12 +1003,9 @@ def test_get_transfer_items_response_content_type_is_json(
 
 
 def test_put_transfer_commit_valid_transfer_returns_200_and_marks_processed(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, new_transfer
 ):
-    preserve_data_files(
-        "transfer.json", "transfer_item.json", "inventory.json"
-    )
-    existing = _first_transfer(base_url, user_headers, status="Scheduled")
+    existing = new_transfer()
     headers = _get_headers(user_headers, method="put")
 
     response = requests.put(
@@ -1004,124 +1021,97 @@ def test_put_transfer_commit_valid_transfer_returns_200_and_marks_processed(
 
 
 def test_put_transfer_commit_moves_stock_between_locations(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, new_transfer
 ):
-    """
-    Business rule from the checklist: committing a transfer should move
-    stock from from_location_id to to_location_id and update inventory
-    counts (including items/{id}/inventory) accordingly.
-    """
-    preserve_data_files(
-        "transfer.json", "transfer_item.json", "inventory.json"
-    )
-    existing = _first_transfer(base_url, user_headers, status="Scheduled")
-    assert existing["items"], "fixture transfer is expected to have items"
-    item_id = existing["items"][0]["item_id"]
-    amount = existing["items"][0]["amount"]
-
-    inventory_headers = user_headers(
-        resource="items", method="get", allowed=True
-    )
-    before = requests.get(
-        f"{base_url}/api/v2/items/{item_id}/inventory",
-        headers=inventory_headers,
-    ).json()
-    dst_before = next(
-        (x for x in before if x["location_id"] == existing["to_location_id"]),
-        None,
-    )
-    dst_on_hand_before = dst_before["quantity_on_hand"] if dst_before else 0
-
+    transfer = new_transfer(stock=10, amount=4)
+    item_id = transfer["items"][0]["item_id"]
     headers = _get_headers(user_headers, method="put")
+
     response = requests.put(
-        _url(base_url, f"/{existing['id']}/commit"), headers=headers
+        _url(base_url, f"/{transfer['id']}/commit"), headers=headers
     )
+
     assert response.status_code == 200
-
-    after = requests.get(
-        f"{base_url}/api/v2/items/{item_id}/inventory",
-        headers=inventory_headers,
-    ).json()
-    dst_after = next(
-        x for x in after if x["location_id"] == existing["to_location_id"]
-    )
-    assert dst_after["quantity_on_hand"] == dst_on_hand_before + amount
+    source = transfer["from_location_id"]
+    target = transfer["to_location_id"]
+    assert _on_hand(base_url, user_headers, item_id, source) == 6
+    assert _on_hand(base_url, user_headers, item_id, target) == 4
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "The commit handler pops 'items' off the in-memory transfer dict "
-        "before saving, but never removes the rows from the TransferItems "
-        "pool itself, and get_transfer() always re-derives 'items' from "
-        "that pool. A second commit on an already-Processed transfer "
-        "therefore reprocesses the same items a second time, applying the "
-        "stock movement twice instead of being rejected or being a no-op. "
-        "Actual: 200, and quantity_on_hand at the destination is "
-        "double-counted. Expected: the second commit should be rejected "
-        "(e.g. 409/400 for an invalid state transition)."
-    ),
-)
 def test_put_transfer_commit_on_already_processed_transfer_is_rejected(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, new_transfer
 ):
-    preserve_data_files(
-        "transfer.json", "transfer_item.json", "inventory.json"
-    )
-    existing = _first_transfer(base_url, user_headers, status="Scheduled")
+    """v1 ticket 117: a second commit must not move stock again."""
+    transfer = new_transfer(stock=10, amount=4)
+    item_id = transfer["items"][0]["item_id"]
+    url = _url(base_url, f"/{transfer['id']}/commit")
     headers = _get_headers(user_headers, method="put")
 
-    first = requests.put(
-        _url(base_url, f"/{existing['id']}/commit"), headers=headers
-    )
+    first = requests.put(url, headers=headers)
+    second = requests.put(url, headers=headers)
+
     assert first.status_code == 200
-
-    second = requests.put(
-        _url(base_url, f"/{existing['id']}/commit"), headers=headers
-    )
-    assert second.status_code in (400, 409)
+    assert second.status_code == 409
+    target = transfer["to_location_id"]
+    assert _on_hand(base_url, user_headers, item_id, target) == 4
 
 
-def test_put_transfer_commit_on_already_processed_transfer_double_counts_stock(
-    base_url, user_headers, preserve_data_files
+@pytest.mark.parametrize(
+    "stock",
+    [
+        pytest.param(None, id="no-source-row"),
+        pytest.param(3, id="too-little"),
+    ],
+)
+def test_put_transfer_commit_without_source_stock_changes_nothing(
+    base_url, user_headers, new_transfer, stock
 ):
-    """Pins the *actual* (buggy) behavior described above."""
-    preserve_data_files(
-        "transfer.json", "transfer_item.json", "inventory.json"
-    )
-    existing = _first_transfer(base_url, user_headers, status="Scheduled")
-    item_id = existing["items"][0]["item_id"]
-    amount = existing["items"][0]["amount"]
+    """v1 ticket 137: validate the transfer before touching inventory."""
+    transfer = new_transfer(stock=stock, amount=4)
+    item_id = transfer["items"][0]["item_id"]
     headers = _get_headers(user_headers, method="put")
 
-    requests.put(_url(base_url, f"/{existing['id']}/commit"), headers=headers)
-    second = requests.put(
-        _url(base_url, f"/{existing['id']}/commit"), headers=headers
+    response = requests.put(
+        _url(base_url, f"/{transfer['id']}/commit"), headers=headers
     )
-    assert second.status_code == 200
 
-    inventory_headers = user_headers(
-        resource="items", method="get", allowed=True
-    )
+    assert response.status_code == 409
+    source = transfer["from_location_id"]
+    target = transfer["to_location_id"]
+    assert _on_hand(base_url, user_headers, item_id, source) == stock
+    assert _on_hand(base_url, user_headers, item_id, target) is None
     after = requests.get(
-        f"{base_url}/api/v2/items/{item_id}/inventory",
-        headers=inventory_headers,
-    ).json()
-    dst_after = next(
-        x for x in after if x["location_id"] == existing["to_location_id"]
+        _url(base_url, f"/{transfer['id']}"),
+        headers=_get_headers(user_headers),
     )
-    assert dst_after["quantity_on_hand"] == 2 * amount
+    assert after.json()["transfer_status"] == "Scheduled"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "get_transfer() returns None for an unknown id and the commit "
-        "handler immediately does transfer['from_location_id'] on it with "
-        "no None-check, raising an uncaught TypeError caught only by the "
-        "generic 500 handler. Actual: 500. Expected: 404."
-    ),
-)
+@pytest.mark.parametrize("method", ["put", "delete"])
+def test_processed_transfer_cannot_be_changed_or_deleted(
+    base_url, user_headers, new_transfer, method
+):
+    """#26: a processed transfer is the record of a finished stock move."""
+    transfer = new_transfer()
+    url = _url(base_url, f"/{transfer['id']}")
+    commit = requests.put(
+        f"{url}/commit", headers=_get_headers(user_headers, method="put")
+    )
+    assert commit.status_code == 200
+
+    response = requests.request(
+        method,
+        url,
+        headers=_get_headers(user_headers, method=method),
+        json={**transfer, "reference": "TRF-AFTER-COMMIT"},
+        timeout=10,
+    )
+
+    assert response.status_code == 409
+    after = requests.get(url, headers=_get_headers(user_headers))
+    assert after.json() == commit.json()
+
+
 def test_put_transfer_commit_nonexistent_transfer_returns_404(
     base_url, user_headers
 ):
