@@ -219,6 +219,7 @@ class Transfer(BaseModel):
 
 
 class Shipment(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     created_at: datetime | None = None
     updated_at: datetime | None = None
     id: PositiveInt
