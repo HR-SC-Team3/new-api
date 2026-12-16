@@ -243,6 +243,12 @@ class Transfer(Timestamps, Base):
     from_location_id: Mapped[int] = fk("location.id")
     to_location_id: Mapped[int] = fk("location.id")
     transfer_status: Mapped[str | None]
+    items: Mapped[list["TransferItem"]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by=lambda: TransferItem.id,
+        lazy="selectin",
+    )
     from_location: Mapped["Location"] = relationship(
         back_populates="outgoing_transfers",
         foreign_keys=[from_location_id],
