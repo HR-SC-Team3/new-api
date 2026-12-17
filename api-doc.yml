@@ -806,19 +806,35 @@ paths:
       tags:
         - item_types
       summary: Create an item type
+      description: The server always generates the id. An id in the body is ignored.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TaxonomyEntryInput"
+              $ref: "#/components/schemas/ItemTypeCreate"
       responses:
         "201":
           description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Path of the new item type, /api/v2/item_types/{id}.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxonomyEntry"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /item_types/{id}:
     parameters:
       - $ref: "#/components/parameters/IdPathParam"
@@ -837,23 +853,42 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
     put:
       tags:
         - item_types
       summary: Replace an item type
+      description: If supplied, the id in the body must match the id in the path.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TaxonomyEntryInput"
+              $ref: "#/components/schemas/ItemTypeInput"
       responses:
         "200":
           description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxonomyEntry"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
     delete:
       tags:
         - item_types
@@ -865,6 +900,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /item_types/{id}/items:
     parameters:
       - $ref: "#/components/parameters/IdPathParam"
@@ -872,7 +913,7 @@ paths:
       tags:
         - item_types
         - items
-      summary: List item ids of this item type
+      summary: List items of this item type
       responses:
         "200":
           description: OK
@@ -881,11 +922,15 @@ paths:
               schema:
                 type: array
                 items:
-                  type: integer
+                  $ref: "#/components/schemas/Item"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /inventories:
     get:
       tags:
@@ -2163,6 +2208,33 @@ components:
           type: integer
           minimum: 1
           maximum: 2147483647
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+      required:
+        - name
+    ItemTypeCreate:
+      type: object
+      description: The server generates the ID; any supplied ID is ignored.
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+      required:
+        - name
+    ItemTypeInput:
+      type: object
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          nullable: true
+          description: Optional. If supplied, it must match the path ID.
         name:
           type: string
         description:

@@ -5,10 +5,7 @@ from src.main import app
 
 client = TestClient(app)
 
-Resources = (
-    "item_types",
-    "shipments",
-)
+Resources = ("shipments",)
 
 CRUD_operations = (
     ("GET", "", False),
@@ -59,7 +56,6 @@ def test_inventory_by_id_returns_404(user_headers, method):
 
 
 NESTED_STUBS = (
-    ("GET", "/api/v2/item_types/1/items", None),
     ("GET", "/api/v2/shipments/1/orders", None),
     ("PUT", "/api/v2/shipments/1/orders", []),
     ("GET", "/api/v2/shipments/1/items", None),

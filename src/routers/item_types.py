@@ -9,31 +9,18 @@ from routers.common import (
 )
 from schema_validations import (
     Item as ItemSchema,
-    ItemGroupCreate,
-    ItemGroupInput,
     ItemType,
+    ItemTypeCreate,
+    ItemTypeInput,
 )
 
 router = APIRouter(prefix="/api/v2/item_types", tags=["item_types"])
 
 
-def _serialize_item_type(item_type):
-    return {
-        "id": item_type.id,
-        "name": item_type.name,
-        "description": item_type.description,
-        "created_at": item_type.created_at,
-        "updated_at": item_type.updated_at,
-    }
-
-
 @router.get("", response_model=list[ItemType])
 def list_item_types():
     with get_session_factory()() as session:
-        item_types = (
-            session.query(ItemTypeModel).order_by(ItemTypeModel.id).all()
-        )
-        return [_serialize_item_type(item_type) for item_type in item_types]
+        return session.query(ItemTypeModel).order_by(ItemTypeModel.id).all()
 
 
 @router.get("/{id}", response_model=ItemType)
@@ -41,14 +28,11 @@ def get_item_type(id: str):
     item_type_id = parse_id(id, "item type")
 
     with get_session_factory()() as session:
-        item_type = get_or_404(
-            session, ItemTypeModel, item_type_id, "item type"
-        )
-        return _serialize_item_type(item_type)
+        return get_or_404(session, ItemTypeModel, item_type_id, "item type")
 
 
 @router.post("", response_model=ItemType, status_code=status.HTTP_201_CREATED)
-def create_item_type(data: ItemGroupCreate, response: Response):
+def create_item_type(data: ItemTypeCreate, response: Response):
     with get_session_factory()() as session:
         item_type = ItemTypeModel(**data.model_dump())
         session.add(item_type)
@@ -61,11 +45,11 @@ def create_item_type(data: ItemGroupCreate, response: Response):
             session.refresh(item_type)
 
         response.headers["Location"] = f"/api/v2/item_types/{item_type.id}"
-        return _serialize_item_type(item_type)
+        return item_type
 
 
 @router.put("/{id}", response_model=ItemType)
-def update_item_type(id: str, data: ItemGroupInput):
+def update_item_type(id: str, data: ItemTypeInput):
     item_type_id = parse_id(id, "item type")
 
     with get_session_factory()() as session:
@@ -89,7 +73,7 @@ def update_item_type(id: str, data: ItemGroupInput):
             session.commit()
             session.refresh(item_type)
 
-        return _serialize_item_type(item_type)
+        return item_type
 
 
 @router.delete("/{id}")
