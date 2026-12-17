@@ -1777,21 +1777,37 @@ paths:
         - transfers
       summary: Schedule a batch transfer
       description: >-
-        Server sets transfer_status to "Scheduled" regardless of the request
-        body, and pushes a notification onto the queue.
+        The server generates the id and sets transfer_status to "Scheduled".
+        Values in the body are ignored.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TransferInput"
+              $ref: "#/components/schemas/TransferCreate"
       responses:
         "201":
           description: Created
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transfer"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
   /transfers/{id}:
     parameters:
       - $ref: "#/components/parameters/IdPathParam"
@@ -1810,10 +1826,16 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
     put:
       tags:
         - transfers
       summary: Replace transfer fields
+      description: >-
+        Returns 409 if the transfer is "Processed".
       requestBody:
         required: true
         content:
@@ -1827,10 +1849,22 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/ValidationError"
     delete:
       tags:
         - transfers
       summary: Delete a transfer and its line items
+      description: >-
+        Returns 409 if the transfer is "Processed".
       responses:
         "200":
           description: OK
@@ -1838,6 +1872,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /transfers/{id}/items:
     parameters:
       - $ref: "#/components/parameters/IdPathParam"
@@ -1858,6 +1898,10 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /transfers/{id}/commit:
     parameters:
       - $ref: "#/components/parameters/IdPathParam"
@@ -1866,9 +1910,10 @@ paths:
         - transfers
       summary: Commit a scheduled transfer
       description: >-
-        Moves quantity_on_hand for every line item from from_location_id to
-        to_location_id (creating the destination inventory row if it does not
-        exist), sets transfer_status to "Processed", and pushes a notification.
+        Moves quantity_on_hand for every line from from_location_id to
+        to_location_id in one transaction, creating the destination row if needed,
+        and sets transfer_status to "Processed". Returns 409, and changes nothing,
+        if the transfer is not "Scheduled" or the source stock is missing or too low.
         Takes no request body.
       responses:
         "200":
@@ -1877,6 +1922,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 components:
   securitySchemes:
     ApiKeyAuth:
@@ -2883,26 +2934,37 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TransferLineItem"
-    TransferInput:
+    TransferCreate:
       type: object
+      description: The server generates the id and the status.
       properties:
-        id:
-          type: integer
         reference:
           type: string
         from_location_id:
           type: integer
+          minimum: 1
+          maximum: 2147483647
         to_location_id:
           type: integer
+          minimum: 1
+          maximum: 2147483647
         items:
           type: array
           items:
             $ref: "#/components/schemas/TransferLineItemInput"
-          description: >-
-            Only read on POST /transfers; transfer_status is always set
-            server-side to "Scheduled" on create.
       required:
-        - id
         - reference
         - from_location_id
         - to_location_id
+    TransferInput:
+      description: Omitted items keep the stored lines.
+      allOf:
+        - $ref: "#/components/schemas/TransferCreate"
+        - type: object
+          properties:
+            id:
+              type: integer
+              minimum: 1
+              maximum: 2147483647
+          required:
+            - id

@@ -179,6 +179,9 @@ class Order(BaseModel):
 
 
 class OrderLineItem(BaseModel):
+    """A `{item_id, amount}` line of an order or a transfer."""
+
+    model_config = ConfigDict(from_attributes=True)
     item_id: PositiveInt32
     amount: PositiveInt32
 
@@ -187,6 +190,32 @@ class OrderLineItemInput(BaseModel):
     item_id: PositiveInt32
     amount: PositiveInt32
     unit_price: OrderUnitPrice | None = None
+
+
+class Transfer(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+    id: PositiveInt
+    reference: str
+    from_location_id: PositiveInt
+    to_location_id: PositiveInt
+    transfer_status: str
+    items: list[OrderLineItem]
+
+
+class TransferCreate(BaseModel):
+    # No id and no status: the server sets both, and ignores them in a body.
+    reference: str
+    from_location_id: PositiveInt32
+    to_location_id: PositiveInt32
+    items: list[OrderLineItem] = []
+
+
+class TransferInput(TransferCreate):
+    id: PositiveInt32
+    # Omitted items keep the stored lines.
+    items: list[OrderLineItem] | None = None
 
 
 class OrderCreate(BaseModel):
@@ -205,17 +234,6 @@ class OrderCreate(BaseModel):
 
 class OrderInput(OrderCreate):
     id: PositiveInt32
-
-
-class Transfer(BaseModel):
-    created_at: datetime | None = None
-    updated_at: datetime | None = None
-    id: PositiveInt
-    reference: str
-    from_location_id: PositiveInt
-    to_location_id: PositiveInt
-    transfer_status: str
-    items: list[ItemAmount]
 
 
 class Shipment(BaseModel):

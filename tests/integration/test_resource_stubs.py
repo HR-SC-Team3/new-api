@@ -8,7 +8,6 @@ client = TestClient(app)
 Resources = (
     "item_types",
     "shipments",
-    "transfers",
 )
 
 CRUD_operations = (
@@ -65,8 +64,6 @@ NESTED_STUBS = (
     ("PUT", "/api/v2/shipments/1/orders", []),
     ("GET", "/api/v2/shipments/1/items", None),
     ("PUT", "/api/v2/shipments/1/items", []),
-    ("GET", "/api/v2/transfers/1/items", None),
-    ("PUT", "/api/v2/transfers/1/commit", None),
 )
 
 
