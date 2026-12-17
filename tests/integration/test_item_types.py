@@ -1,4 +1,5 @@
 import time
+import uuid
 
 import pytest
 import requests
@@ -31,6 +32,28 @@ def _item_type_payload(item_type_id=999999):
         "name": "Test Item Type",
         "description": "Test item type description",
     }
+
+
+@pytest.fixture
+def disposable_item_type(base_url, user_headers):
+    headers = _get_headers(user_headers, method="post")
+    response = requests.post(
+        f"{base_url}/api/v2/item_types",
+        headers=headers,
+        json={
+            "name": f"Temporary Item Type {uuid.uuid4().hex}",
+            "description": "Temporary item type",
+        },
+    )
+    assert response.status_code == 201, response.text
+
+    item_type = response.json()
+    yield item_type
+
+    requests.delete(
+        f"{base_url}/api/v2/item_types/{item_type['id']}",
+        headers=_get_headers(user_headers, method="delete"),
+    )
 
 
 # endregion
@@ -211,23 +234,31 @@ def test_post_item_type_returns_201(
     )
 
     assert response.status_code == 201
+    assert "Location" in response.headers
 
 
-def test_post_item_type_is_saved(base_url, user_headers, preserve_data_files):
+def test_post_item_type_existing_id_is_ignored_issue_19(
+    base_url, user_headers, preserve_data_files
+):
     preserve_data_files("item_type.json")
+    existing_item_type = _first_item_type(base_url, user_headers)
 
     headers = _get_headers(user_headers, method="post")
+    payload = _item_type_payload(existing_item_type["id"])
 
     response = requests.post(
         f"{base_url}/api/v2/item_types",
         headers=headers,
-        json=_item_type_payload(999998),
+        json=payload,
     )
 
     assert response.status_code == 201
+    created_id = response.json()["id"]
+    assert created_id != existing_item_type["id"]
+    assert "Location" in response.headers
 
     get_response = requests.get(
-        f"{base_url}/api/v2/item_types/999998",
+        f"{base_url}/api/v2/item_types/{created_id}",
         headers=_get_headers(user_headers),
     )
 
@@ -235,7 +266,7 @@ def test_post_item_type_is_saved(base_url, user_headers, preserve_data_files):
 
     body = get_response.json()
 
-    assert body["id"] == 999998
+    assert body["id"] == created_id
 
 
 def test_post_item_type_adds_timestamps(
@@ -252,9 +283,10 @@ def test_post_item_type_adds_timestamps(
     )
 
     assert response.status_code == 201
+    created_id = response.json()["id"]
 
     get_response = requests.get(
-        f"{base_url}/api/v2/item_types/999997",
+        f"{base_url}/api/v2/item_types/{created_id}",
         headers=_get_headers(user_headers),
     )
 
@@ -300,7 +332,7 @@ def test_post_item_type_missing_fields_returns_400(
     assert response.status_code in (400, 422)
 
 
-def test_post_item_type_invalid_field_type_returns_400(
+def test_post_item_type_invalid_id_is_ignored_issue_19(
     base_url, user_headers, preserve_data_files
 ):
     preserve_data_files("item_type.json")
@@ -314,7 +346,8 @@ def test_post_item_type_invalid_field_type_returns_400(
         f"{base_url}/api/v2/item_types", headers=headers, json=payload
     )
 
-    assert response.status_code in (400, 422)
+    assert response.status_code == 201
+    assert response.json()["id"] != payload["id"]
 
 
 # endregion
@@ -372,6 +405,22 @@ def test_put_item_type_update_is_persisted(
     assert get_response.status_code == 200
 
     assert get_response.json()["name"] == "UPDATED-ITEM-TYPE"
+
+
+def test_put_item_type_body_id_must_match_url(
+    base_url, user_headers, preserve_data_files
+):
+    item_type = _first_item_type(base_url, user_headers)
+    headers = _get_headers(user_headers, method="put")
+    payload = dict(item_type, id=item_type["id"] + 1)
+
+    response = requests.put(
+        f"{base_url}/api/v2/item_types/{item_type['id']}",
+        headers=headers,
+        json=payload,
+    )
+
+    assert response.status_code == 400
 
 
 def test_put_nonexistent_item_type_returns_404(
@@ -441,42 +490,46 @@ def test_put_item_type_without_permission_returns_403(base_url, user_headers):
 
 
 def test_delete_item_type_returns_200(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, disposable_item_type
 ):
-    preserve_data_files("item_type.json")
-
-    item_type = _first_item_type(base_url, user_headers)
-
     headers = _get_headers(user_headers, method="delete")
 
     response = requests.delete(
-        f"{base_url}/api/v2/item_types/{item_type['id']}", headers=headers
+        f"{base_url}/api/v2/item_types/{disposable_item_type['id']}",
+        headers=headers,
     )
 
     assert response.status_code == 200
 
 
 def test_delete_item_type_removes_item_type(
-    base_url, user_headers, preserve_data_files
+    base_url, user_headers, disposable_item_type
 ):
-    preserve_data_files("item_type.json")
-
-    item_type = _first_item_type(base_url, user_headers)
-
     headers = _get_headers(user_headers, method="delete")
 
     response = requests.delete(
-        f"{base_url}/api/v2/item_types/{item_type['id']}", headers=headers
+        f"{base_url}/api/v2/item_types/{disposable_item_type['id']}",
+        headers=headers,
     )
 
     assert response.status_code == 200
 
     get_response = requests.get(
-        f"{base_url}/api/v2/item_types/{item_type['id']}",
+        f"{base_url}/api/v2/item_types/{disposable_item_type['id']}",
         headers=_get_headers(user_headers),
     )
 
     assert get_response.status_code == 404
+
+
+def test_delete_item_type_repeatedly_returns_404(
+    base_url, user_headers, disposable_item_type
+):
+    headers = _get_headers(user_headers, method="delete")
+    url = f"{base_url}/api/v2/item_types/{disposable_item_type['id']}"
+
+    assert requests.delete(url, headers=headers).status_code == 200
+    assert requests.delete(url, headers=headers).status_code == 404
 
 
 def test_delete_nonexistent_item_type_returns_404(
@@ -545,11 +598,7 @@ def test_get_item_type_items_returns_list(base_url, user_headers):
     assert isinstance(response.json(), list)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Current API returns item IDs instead of full item objects.",
-)
-def test_get_item_type_items_schema(base_url, user_headers):
+def test_get_item_type_items_schema_v1_ticket_115(base_url, user_headers):
     item_type = _first_item_type(base_url, user_headers)
 
     headers = _get_headers(user_headers)

@@ -285,11 +285,23 @@ class ClientInput(ClientCreate):
 
 
 class ItemType(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     created_at: datetime | None = None
     updated_at: datetime | None = None
     id: PositiveInt
     name: str
-    description: str
+    description: str | None = None
+
+
+class ItemTypeCreate(BaseModel):
+    # No id: the server generates it, and an id from the client is ignored.
+    name: str
+    description: str | None = None
+
+
+class ItemTypeInput(ItemTypeCreate):
+    # Optional: PUT takes the id from the URL.
+    id: PositiveInt32 | None = None
 
 
 class Item(BaseModel):
