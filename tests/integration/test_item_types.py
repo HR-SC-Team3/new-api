@@ -237,7 +237,7 @@ def test_post_item_type_returns_201(
     assert "Location" in response.headers
 
 
-def test_post_item_type_existing_id_is_ignored(
+def test_post_item_type_existing_id_is_ignored_issue_19(
     base_url, user_headers, preserve_data_files
 ):
     preserve_data_files("item_type.json")
@@ -332,7 +332,7 @@ def test_post_item_type_missing_fields_returns_400(
     assert response.status_code in (400, 422)
 
 
-def test_post_item_type_invalid_id_is_ignored(
+def test_post_item_type_invalid_id_is_ignored_issue_19(
     base_url, user_headers, preserve_data_files
 ):
     preserve_data_files("item_type.json")
