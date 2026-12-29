@@ -218,24 +218,27 @@ class Transfer(BaseModel):
     items: list[ItemAmount]
 
 
+
 class Shipment(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     created_at: datetime | None = None
     updated_at: datetime | None = None
     id: PositiveInt
     reference: str
-    order_id: PositiveInt
+    order_id: PositiveInt | None = None
     shipment_date: datetime
     shipment_type: str
     shipment_status: str
     carrier_name: str
     shipping_method: str
     payment_type: str
-    items: list[ItemAmount] | None = None
+    items: list[OrderLineItem] = Field(default_factory=list)
 
 
 class ShipmentCreate(BaseModel):
-    order_id: PositiveInt32
+    model_config = ConfigDict(extra="forbid")
+    id: PositiveInt32
+    order_id: PositiveInt32 | None = None
     reference: str
     shipment_date: datetime
     shipment_type: str
@@ -243,10 +246,14 @@ class ShipmentCreate(BaseModel):
     carrier_name: str
     shipping_method: str
     payment_type: str
+    items: list[OrderLineItemInput] = Field(default_factory=list)
 
 
 class ShipmentInput(ShipmentCreate):
+    model_config = ConfigDict(extra="forbid")
     id: PositiveInt32
+    items: list[OrderLineItemInput] | None = None
+
 
 
 class Client(BaseModel):

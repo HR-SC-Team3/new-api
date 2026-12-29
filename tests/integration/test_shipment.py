@@ -109,14 +109,6 @@ def test_get_shipment_response_matches_documented_schema(
         Shipment.model_validate(shipment)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "It is exceeding the 0.5s and does 2.74s instead but since its the "
-        "old api and we will rebuild it later its noted that its slower "
-        "then it should be"
-    ),
-)
 def test_get_shipments_response_time_is_reasonable(base_url, user_headers):
     headers = _get_headers(user_headers)
     start = time.monotonic()
@@ -161,25 +153,46 @@ def test_get_shipments_error_does_not_leak_internal_data(
     _error_text_does_not_leak(response)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Query parameters are ignored by GET /shipments, "
-        "so this is not honoured"
-    ),
-)
 def test_get_shipment_support_pagination(base_url, user_headers):
     headers = _get_headers(user_headers, method="get", allowed=True)
-    response = requests.get(
+
+    first_response = requests.get(
         f"{base_url}/api/v2/shipments",
         headers=headers,
         params={"page": 1, "limit": 2},
     )
 
-    assert response.status_code == 200
-    body = response.json()
-    assert isinstance(body, list)
-    assert len(body) <= 2
+    assert first_response.status_code == 200
+    first_page = first_response.json()
+    assert isinstance(first_page, list)
+    assert len(first_page) <= 2
+
+    second_response = requests.get(
+        f"{base_url}/api/v2/shipments",
+        headers=headers,
+        params={"page": 2, "limit": 2},
+    )
+
+    assert second_response.status_code == 200
+    second_page = second_response.json()
+    assert isinstance(second_page, list)
+    assert len(second_page) <= 2
+
+    first_ids = {shipment["id"] for shipment in first_page}
+    second_ids = {shipment["id"] for shipment in second_page}
+    assert first_ids.isdisjoint(second_ids)
+
+
+def test_get_shipment_rejects_negative_page(base_url, user_headers):
+    headers = _get_headers(user_headers, method="get", allowed=True)
+
+    response = requests.get(
+        f"{base_url}/api/v2/shipments",
+        headers=headers,
+        params={"page": -1, "limit": 2},
+    )
+
+    assert response.status_code == 400
 
 
 @pytest.mark.xfail(
@@ -255,11 +268,9 @@ def test_get_shipments_empty_result_returns_200_empty_array(
 @pytest.mark.parametrize(
     "params",
     [
-        {"page": 1, "limit": 2},
         {"sort": "id"},
         {"order_id": 1},
         {"unknown_parameter": "test"},
-        {"page": -1},
     ],
 )
 def test_get_shipments_query_params_are_ignored(
@@ -497,12 +508,6 @@ def test_post_shipment_rejects_duplicate_id_without_overwriting_existing(
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "POST accepts an duplicate references with 201 instead of rejecting it"
-    ),
-)
 def test_post_shipment_duplicate_reference_is_handled(
     base_url, user_headers, preserve_data_files
 ):
@@ -1057,10 +1062,6 @@ def test_get_shipment_orders_returns_json(
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="It returns a format that doesn't match the expected order objects",
-)
 def test_get_shipment_orders_belongs_to_correct_parent(
     base_url,
     user_headers,

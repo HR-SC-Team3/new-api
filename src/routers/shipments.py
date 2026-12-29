@@ -5,6 +5,7 @@ from fastapi import (
     Request,
     status)
 
+from sqlalchemy.orm import selectinload
 from db import get_session_factory
 from models import(
     Item,
@@ -54,59 +55,165 @@ def check_foreign_keys(session, data):
                 detail=f"Invalid {field}",
             )
 
+
+def shipment_response(shipment, items):
+    return {
+        "created_at": shipment.created_at,
+        "updated_at": shipment.updated_at,
+        "id": shipment.id,
+        "reference": shipment.reference,
+        "order_id": shipment.order_id,
+        "shipment_date": shipment.shipment_date,
+        "shipment_type": shipment.shipment_type,
+        "shipment_status": shipment.shipment_status,
+        "carrier_name": shipment.carrier_name,
+        "shipping_method": shipment.shipping_method,
+        "payment_type": shipment.payment_type,
+        "items": [
+            {
+                "item_id": item.item_id,
+                "amount": item.amount
+            }
+            for item in items
+        ]
+    }
+
+
 @router.get("", response_model=list[ShipmentSchema])
 def list_shipments(
-    offset: int = 0,
+    page: int = 1,
     limit: int = 100
 ):
-    if offset < 0 or limit < 1:
+    if page < 1 or limit < 1:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=400,
             detail="Invalid offset or limit"
         )
 
-    with get_session_factory() as session:
-        return (session.query(ShipmentModel).
-                order_by(ShipmentModel.id).
-                offset(offset).
-                limit(limit).
-                all()
-            )
+    offset = (page - 1) * limit
+
+    with get_session_factory()() as session:
+        shipments = (session.query(ShipmentModel).
+                     order_by(ShipmentModel.id).
+                     offset(offset).
+                     limit(limit).
+                     all()
+                )
+        if not shipments:
+            return []
+
+        shipment_ids = [shipment.id for shipment in shipments]
+
+        all_items = session.query(ShipmentItem).filter(ShipmentItem.shipment_id.in_(shipment_ids)).all()
+        items_by_shipment = {}
+        for item in all_items:
+            items_by_shipment.setdefault(item.shipment_id, []).append(item)
+
+        return [
+            shipment_response(shipment, items_by_shipment.get(shipment.id, []))
+            for shipment in shipments
+        ]
+
+
 
 @router.get("/{id}", response_model=ShipmentSchema)
 def get_shipment(id: str):
     shipment_id = parse_id(id, "shipment")
 
-    with get_session_factory() as session:
+    with get_session_factory()() as session:
         shipment = get_or_404(
             session,
             ShipmentModel,
             shipment_id,
             "shipment",
         )
-    return shipment
+
+        items = (
+            session.query(ShipmentItem)
+            .filter(ShipmentItem.shipment_id == shipment_id)
+            .all()
+        )
+        return shipment_response(shipment, items)
 
 
 @router.post(
     "",
     status_code=status.HTTP_201_CREATED,
-    responses=status.HTTP_200_OK,
+    response_model=ShipmentSchema,
 )
 def create_shipment(data: ShipmentCreate, response: Response):
-    with get_session_factory() as session:
-
+    with get_session_factory()() as session:
         check_foreign_keys(session, data)
-        shipment = ShipmentModel(**data.model_dump())
+
+        item_ids = [item.item_id for item in data.items]
+
+        if len(item_ids) != len(set(item_ids)):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Duplicate item_id"
+                )
+
+        existing_item_ids = {
+            row[0]
+            for row in session.query(Item.id)
+            .filter(Item.id.in_(item_ids))
+            .all()
+        }
+
+        if existing_item_ids != set(item_ids):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid item_id"
+                )
+
+        existing = session.get(ShipmentModel, data.id)
+        if existing is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="Shipment ID already exists",
+            )
+
+        shipment = ShipmentModel(
+            id=data.id,
+            reference=data.reference,
+            order_id=data.order_id,
+            shipment_date=data.shipment_date,
+            shipment_type=data.shipment_type,
+            shipment_status=data.shipment_status,
+            carrier_name=data.carrier_name,
+            shipping_method=data.shipping_method,
+            payment_type=data.payment_type,
+        )
 
         with conflict_on_integrity_error(
             session,
             "Could not create shipment because of a database constraint",
         ):
             session.add(shipment)
+            session.flush()
+            for item in data.items:
+                session.add(
+                    ShipmentItem(
+                        shipment_id=shipment.id,
+                        item_id=item.item_id,
+                        amount=item.amount,
+                    )
+                )
+            session.flush()
+            items = (
+                session.query(ShipmentItem)
+                .filter(
+                    ShipmentItem.shipment_id == shipment.id
+                )
+                .all()
+            )
+            result = shipment_response(shipment, items)
             session.commit()
-            session.refresh(shipment)
-        response.headers["Location"] = (f"/api/v2/shipments/{shipment.id}")
-        return shipment
+        response.status_code = status.HTTP_201_CREATED
+        response.headers["Location"] = f"/api/v2/shipments/{shipment.id}"
+        return Response(status_code=status.HTTP_201_CREATED, headers={
+            "Location": f"/api/v2/shipments/{shipment.id}",
+        })
 
 
 @router.put("/{id}", response_model=ShipmentSchema)
@@ -125,15 +232,48 @@ def update_shipment(id: str, data: ShipmentInput):
                 detail="ID in path and body do not match"
             )
 
-        if session.get(Order, data.order_id) is None:
-            raise HTTPException(
-                status_code=400,
-                detail="Invalid order_id",
-            )
+        check_foreign_keys(session, data)
 
-        for field , value in data.model_dump().items():
-            if field != "id":
-                setattr(shipment, field, value)
+        shipment_data = data.model_dump(exclude={"id", "items"})
+
+        for field , value in shipment_data.items():
+            setattr(shipment, field, value)
+
+
+        if data.items is not None:
+            item_ids = [item.item_id for item in data.items]
+
+            if len(item_ids) != len(set(item_ids)):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Duplicate item_id"
+                )
+
+            existing_item_ids = {
+                row[0]
+                for row in session.query(Item.id)
+                .filter(Item.id.in_(item_ids))
+                .all()
+            }
+
+            if existing_item_ids != set(item_ids):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid item_id"
+                )
+
+            session.query(ShipmentItem).filter(
+                ShipmentItem.shipment_id == shipment_id
+            ).delete(synchronize_session=False)
+
+            for item in data.items:
+                session.add(
+                    ShipmentItem(
+                        shipment_id=shipment_id,
+                        item_id=item.item_id,
+                        amount=item.amount
+                    )
+                )
 
         with conflict_on_integrity_error(
             session,
@@ -141,7 +281,13 @@ def update_shipment(id: str, data: ShipmentInput):
         ):
             session.commit()
             session.refresh(shipment)
-        return shipment
+        items = (
+            session.query(ShipmentItem)
+            .filter(ShipmentItem.shipment_id == shipment_id)
+            .all()
+        )
+
+        return shipment_response(shipment, items)
 
 
 @router.delete("/{id}")
@@ -176,7 +322,12 @@ def list_shipment_orders(id: str):
             "shipment"
         )
 
-        order = session.get(Order, shipment.order_id)
+        order = (
+            session.query(Order)
+            .options(selectinload(Order.items))
+            .filter(Order.id == shipment.order_id)
+            .one_or_none()
+        )
 
         if order is None:
             return []
@@ -196,39 +347,47 @@ def set_shipment_orders(id: str, data: list[int]):
             "shipment"
         )
 
-    if len(data) != 1:
-        raise HTTPException(
+        if len(data) > 1:
+            raise HTTPException(
                 status_code=400,
-                detail="A shipment must have exactly one order",
+                detail="A shipment can have at most one order"
             )
 
-    order_id = data[0]
+        if len(data) == 0:
+            shipment.order_id = None
+            result = []
+        else:
+            order_id = data[0]
+            order = (
+                session.query(Order)
+                .options(selectinload(Order.items))
+                .filter(Order.id == order_id)
+                .one_or_none()
+            )
 
-    order = session.get(Order, order_id)
+            if order is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid order_id"
+                )
 
-    if order is None:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid order_id",
-        )
+            shipment.order_id = order_id
+            result = [order]
 
-    shipment.order_id = order_id
+        with conflict_on_integrity_error(
+            session,
+            "Could not update shipment orders because of a database constraint"
+        ):
+            session.commit()
 
-    with conflict_on_integrity_error(
-        session,
-        "Could not update shipment orders because of a database constraint",
-    ):
-        session.commit()
-        session.refresh(shipment)
-
-    return [order]
+        return result
 
 
 @router.get("/{id}/items", response_model=list[OrderLineItem])
 def list_shipment_items(id: str):
     shipment_id = parse_id(id, "shipment")
-    with get_session_factory() as session:
-        shipment = get_or_404(
+    with get_session_factory()() as session:
+        get_or_404(
             session,
             ShipmentModel,
             shipment_id,
