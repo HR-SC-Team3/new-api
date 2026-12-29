@@ -138,8 +138,6 @@ def get_shipment(id: str):
 
 @router.post(
     "",
-    status_code=status.HTTP_201_CREATED,
-    response_model=ShipmentSchema,
 )
 def create_shipment(data: ShipmentCreate, response: Response):
     with get_session_factory()() as session:
@@ -166,8 +164,8 @@ def create_shipment(data: ShipmentCreate, response: Response):
                     detail="Invalid item_id"
                 )
 
-        existing = session.get(ShipmentModel, data.id)
-        if existing is not None:
+        existing_shipment = session.get(ShipmentModel, data.id)
+        if existing_shipment is not None:
             raise HTTPException(
                 status_code=409,
                 detail="Shipment ID already exists",
@@ -199,15 +197,6 @@ def create_shipment(data: ShipmentCreate, response: Response):
                         amount=item.amount,
                     )
                 )
-            session.flush()
-            items = (
-                session.query(ShipmentItem)
-                .filter(
-                    ShipmentItem.shipment_id == shipment.id
-                )
-                .all()
-            )
-            result = shipment_response(shipment, items)
             session.commit()
         response.status_code = status.HTTP_201_CREATED
         response.headers["Location"] = f"/api/v2/shipments/{shipment.id}"
@@ -326,7 +315,7 @@ def list_shipment_orders(id: str):
             session.query(Order)
             .options(selectinload(Order.items))
             .filter(Order.id == shipment.order_id)
-            .one_or_none()
+            .first()
         )
 
         if order is None:
@@ -362,7 +351,7 @@ def set_shipment_orders(id: str, data: list[int]):
                 session.query(Order)
                 .options(selectinload(Order.items))
                 .filter(Order.id == order_id)
-                .one_or_none()
+                .first()
             )
 
             if order is None:

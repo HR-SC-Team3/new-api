@@ -180,6 +180,7 @@ def shipment_row(shipment_id=1):
 @pytest.fixture
 def shipment_payload():
     return {
+        "id": 1,
         "reference": "SHIP001",
         "order_id": 1,
         "shipment_date": "2025-03-05T18:51:53Z",
@@ -321,20 +322,19 @@ def test_list_shipments_rejects_zero_limit(client):
     assert response.status_code == 400
 
 
-def test_post_shipment_generates_id(client, shipment_payload):
-    shipment_payload.pop("id", None)
+def test_post_shipment_requires_client_id(client, shipment_payload):
+    shipment_payload.pop("id")
 
     response = client.post("/api/v2/shipments", json=shipment_payload)
-    assert response.status_code == 201
-    assert response.json()["id"] is not None
+
+    assert response.status_code == 422
 
 
-def test_post_shipment_ignores_client_id(client, shipment_payload):
+def test_post_shipment_uses_client_id(client, shipment_payload):
     shipment_payload["id"] = 999
-
     response = client.post("/api/v2/shipments", json=shipment_payload)
     assert response.status_code == 201
-    assert response.json()["id"] != 999
+    assert response.content == b""
 
 
 def test_post_shipment_rejects_invalid_item_id(client, shipment_payload):
@@ -358,10 +358,9 @@ def test_post_shipment_rejects_duplicate_item_ids(client, shipment_payload):
 
 def test_post_shipment_creates_shipment_with_items(client, shipment_payload):
     response = client.post("/api/v2/shipments", json=shipment_payload)
-
     assert response.status_code == 201
-    assert response.json()["id"] is not None
-    assert len(response.json()["items"]) == len(shipment_payload["items"])
+    assert response.content == b""
+    assert len(client.session.shipment_items) == len(shipment_payload["items"])
 
 
 def test_delete_shipment_returns_404_for_unknown_id(client):
@@ -372,12 +371,11 @@ def test_delete_shipment_returns_404_for_unknown_id(client):
 def test_put_shipment_returns_shipment_item_rows(client, shipment_payload):
     response = client.post(
         "/api/v2/shipments",
-        json=shipment_payload
+        json=shipment_payload,
     )
-
     assert response.status_code == 201
 
-    shipment_id = response.json()["id"]
+    shipment_id = shipment_payload["id"]
 
     updated_payload = {
         **shipment_payload,
